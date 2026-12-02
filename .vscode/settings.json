@@ -1,0 +1,15 @@
+{
+    "cmake.sourceDirectory": "/Users/andrew/Documents/projects/pickup/code/tick/code/linux",
+    "[dart]": {
+        "editor.defaultFormatter": "Dart-Code.dart-code",
+        "editor.formatOnSave": true,
+        "editor.formatOnType": true,
+        "editor.codeActionsOnSave": {
+            "source.fixAll": "explicit",
+            "source.organizeImports": "explicit"
+        },
+        "editor.rulers": [80],
+        "editor.tabSize": 2,
+        "editor.insertSpaces": true
+    }
+}

@@ -1,0 +1,32 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "tick",
+            "cwd": "code",
+            "request": "launch",
+            "type": "dart"
+        },
+        {
+            // Runs on the iPhone selected in the VS Code status bar.
+            // To pin it, add "deviceId": "<id from `flutter devices`>".
+            "name": "tick (iPhone, debug)",
+            "cwd": "code",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "debug",
+            "deviceId": "00008140-001955012E47001C"
+        },
+        {
+            // Release build: keeps working after you unplug the phone.
+            "name": "tick (iPhone, release)",
+            "cwd": "code",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "release"
+        }
+    ]
+}
