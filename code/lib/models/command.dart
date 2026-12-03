@@ -1,14 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/models/command_action.dart';
 
-/// A command: a name, the chain of dots that triggers it, and the symbol
-/// that marks it on the pad.
+export 'package:tick/models/command_action.dart';
+
+/// A command: a name, the chain of dots that triggers it, the symbol that
+/// marks it on the pad, and what it does.
 class Command {
   const Command({
     required this.id,
     required this.name,
     required this.chain,
     required this.symbol,
+    this.action,
   });
 
   final String id;
@@ -21,13 +25,22 @@ class Command {
   /// dot away from it.
   final CommandSymbol symbol;
 
-  Command copyWith({String? name, List<int>? chain, CommandSymbol? symbol}) =>
-      Command(
-        id: id,
-        name: name ?? this.name,
-        chain: chain ?? this.chain,
-        symbol: symbol ?? this.symbol,
-      );
+  /// What it does when locked in. Null for a command saved before actions
+  /// existed, or with an action this version doesn't know.
+  final CommandAction? action;
+
+  Command copyWith({
+    String? name,
+    List<int>? chain,
+    CommandSymbol? symbol,
+    CommandAction? action,
+  }) => Command(
+    id: id,
+    name: name ?? this.name,
+    chain: chain ?? this.chain,
+    symbol: symbol ?? this.symbol,
+    action: action ?? this.action,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -35,10 +48,12 @@ class Command {
       other.id == id &&
       other.name == name &&
       listEquals(other.chain, chain) &&
-      other.symbol == symbol;
+      other.symbol == symbol &&
+      other.action == action;
 
   @override
-  int get hashCode => Object.hash(id, name, Object.hashAll(chain), symbol);
+  int get hashCode =>
+      Object.hash(id, name, Object.hashAll(chain), symbol, action);
 
   @override
   String toString() => 'Command($name, $chain)';

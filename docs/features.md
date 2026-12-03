@@ -29,3 +29,5 @@
     - automatically flag bad characters while searching by validating the input instead of after submitting
     - create a schema for valid list names
         - do we include spaces?
+- settings
+    - make it swipable between tabs

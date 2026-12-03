@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/models/command.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
@@ -45,6 +46,41 @@ class _HomeScreenState extends State<HomeScreen> {
     _showMessage(change.message);
   }
 
+  Future<void> _run(Command command) async {
+    switch (command.action) {
+      case null:
+        // saved before actions existed: open it to choose one
+        final saved = await showCommandSheet(context, command: command);
+        if (mounted && saved != null) _showMessage('Saved "${saved.name}"');
+      case OpenListAction(:final listPath):
+        final list = await _existing(listPath);
+        if (list != null) _show(list);
+      case AddToListAction(:final listPath):
+        final list = await _existing(listPath);
+        if (list != null) await _addTo(list);
+    }
+  }
+
+  /// The list at [path], or null (with a message) if it was deleted outside
+  /// Tick, e.g. in Obsidian. Deleting a list in Tick deletes its commands.
+  Future<ListRef?> _existing(String path) async {
+    final list = ListRef.fromPath(path);
+    if (await context.read<ListsRepository>().hasList(path)) return list;
+    if (mounted) _showMessage('"${list.name}" no longer exists');
+    return null;
+  }
+
+  /// Quick capture into [list], staying on the list showing.
+  Future<void> _addTo(ListRef list) async {
+    if (!mounted) return;
+    if (list == _current) {
+      return showCaptureSheet(context, list: _list, listName: list.name);
+    }
+    final other = _open(list);
+    await showCaptureSheet(context, list: other, listName: list.name);
+    await other.close();
+  }
+
   /// A chain with no command yet: offer to make one.
   Future<void> _createCommand(List<int> chain) async {
     final created = await showCommandSheet(context, chain: chain);
@@ -81,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (command == null) {
           _createCommand(chain);
         } else {
-          _showMessage('Ran: ${command.name}'); // nothing actually runs yet
+          _run(command);
         }
       case Cancelled():
         break;

@@ -2,9 +2,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
+import 'package:tick/models/command.dart';
+import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 void main() {
@@ -13,6 +16,7 @@ void main() {
 
   late InMemoryVaultRepository vault;
   late VaultSettingsCubit settings;
+  late CommandsCubit commands;
   ListChange? change;
 
   // created inside each test, so saves run on its simulated clock
@@ -20,6 +24,7 @@ void main() {
     WidgetTester tester,
     ListRef list, {
     ListRef defaultList = ListRef.inbox,
+    List<CommandAction> actions = const [],
   }) async {
     vault = InMemoryVaultRepository({
       'Inbox.md': '',
@@ -30,6 +35,16 @@ void main() {
     addTearDown(settings.close);
     await settings.load();
     await settings.setDefaultList(defaultList);
+    commands = CommandsCubit(CommandsRepository(vault));
+    addTearDown(commands.close);
+    for (final (index, action) in actions.indexed) {
+      await commands.create(
+        name: 'Command $index',
+        chain: [index],
+        symbol: const EmojiSymbol('⭐'),
+        action: action,
+      );
+    }
     change = null;
 
     // a tall screen, so the whole sheet fits
@@ -40,8 +55,11 @@ void main() {
     await tester.pumpWidget(
       RepositoryProvider.value(
         value: ListsRepository(vault),
-        child: BlocProvider.value(
-          value: settings,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: settings),
+            BlocProvider.value(value: commands),
+          ],
           child: MaterialApp(
             home: Builder(
               builder: (context) => Scaffold(
@@ -162,6 +180,71 @@ void main() {
 
       expect(vault.files.containsKey('Lists/Groceries.md'), isTrue);
       expect(find.text('Settings'), findsOneWidget); // still open
+    });
+  });
+
+  group('commands', () {
+    testWidgets('renaming a list moves its commands too', (tester) async {
+      await openSettings(
+        tester,
+        groceries,
+        actions: [const OpenListAction('Lists/Groceries.md')],
+      );
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Shopping');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.pumpAndSettle();
+
+      expect(
+        commands.state.single.action,
+        const OpenListAction('Lists/Shopping.md'),
+      );
+    });
+
+    testWidgets('deleting a list deletes the commands using it', (
+      tester,
+    ) async {
+      await openSettings(
+        tester,
+        groceries,
+        actions: [
+          const OpenListAction('Lists/Groceries.md'),
+          const AddToListAction('Inbox.md'),
+          const AddToListAction('Lists/Groceries.md'),
+        ],
+      );
+      await tester.tap(find.text('Delete list'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('2 commands use this list and will be deleted too:'),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Delete list and 2 commands'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
+      expect(commands.state.single.action, const AddToListAction('Inbox.md'));
+      expect(change?.message, 'Deleted "Groceries" and 2 commands');
+    });
+
+    testWidgets('cancelling keeps the list and its commands', (tester) async {
+      await openSettings(
+        tester,
+        groceries,
+        actions: [const OpenListAction('Lists/Groceries.md')],
+      );
+      await tester.tap(find.text('Delete list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(vault.files.containsKey('Lists/Groceries.md'), isTrue);
+      expect(commands.state, hasLength(1));
     });
   });
 

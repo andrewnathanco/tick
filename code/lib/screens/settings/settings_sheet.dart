@@ -7,6 +7,7 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
 import 'package:tick/screens/commands/commands_sheet.dart';
+import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
 import 'package:tick/screens/settings/delete_list_sheet.dart';
 import 'package:tick/screens/settings/delete_vault_sheet.dart';
@@ -149,6 +150,7 @@ class ListSettings extends StatelessWidget {
   Future<void> _rename(BuildContext context) async {
     final navigator = Navigator.of(context);
     final settings = context.read<VaultSettingsCubit>();
+    final commands = context.read<CommandsCubit>();
 
     final renamed = await showRenameListSheet(context, list);
     if (renamed == null || renamed == list) return;
@@ -156,6 +158,12 @@ class ListSettings extends StatelessWidget {
     // the default is saved by path, so it follows the list to its new name
     if (settings.state?.defaultList == list) {
       await settings.setDefaultList(renamed);
+    }
+    // and so are commands' lists
+    try {
+      await commands.moveList(list.path, renamed.path);
+    } catch (_) {
+      // the list is renamed regardless; its commands report it missing
     }
     navigator.pop<ListChange>((
       show: renamed,
@@ -168,11 +176,22 @@ class ListSettings extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final settings = context.read<VaultSettingsCubit>();
     final lists = context.read<ListsRepository>();
+    final commands = context.read<CommandsCubit>();
+    final using = commands.usingList(list.path);
 
-    if (!await showDeleteListSheet(context, list)) return;
+    if (!await showDeleteListSheet(context, list, commands: using)) return;
+
+    // commands first, so none is ever left pointing at a deleted list
+    final before = commands.state;
     try {
+      await commands.deleteAll(using);
       await lists.deleteList(list);
     } catch (_) {
+      if (commands.state != before) {
+        try {
+          await commands.replaceAll(before); // the list is still there
+        } catch (_) {}
+      }
       messenger.showSnackBar(
         SnackBar(content: Text('Couldn\'t delete "${list.name}"')),
       );
@@ -184,7 +203,11 @@ class ListSettings extends StatelessWidget {
     }
     navigator.pop<ListChange>((
       show: settings.state?.defaultList ?? ListRef.inbox,
-      message: 'Deleted "${list.name}"',
+      message: switch (using.length) {
+        0 => 'Deleted "${list.name}"',
+        1 => 'Deleted "${list.name}" and 1 command',
+        final count => 'Deleted "${list.name}" and $count commands',
+      },
     ));
   }
 

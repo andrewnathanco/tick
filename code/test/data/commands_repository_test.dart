@@ -9,12 +9,14 @@ void main() {
     name: 'Groceries',
     chain: [10, 7],
     symbol: EmojiSymbol('🛒'),
+    action: OpenListAction('Lists/Groceries.md'),
   );
   const timer = Command(
     id: 'b',
     name: 'Timer',
     chain: [11, 8, 5],
     symbol: IconSymbol('timer'),
+    action: AddToListAction('Inbox.md'),
   );
 
   test('has no commands without a file', () async {
@@ -46,7 +48,8 @@ void main() {
 {"commands": [
   {"id": "x", "name": "No chain", "emoji": "x"},
   {"id": "y", "name": "No symbol", "chain": [10]},
-  {"id": "b", "name": "Timer", "chain": [11, 8, 5], "icon": "timer"}
+  {"id": "b", "name": "Timer", "chain": [11, 8, 5], "icon": "timer",
+   "action": {"type": "addToList", "list": "Inbox.md"}}
 ]}''',
       }),
     );
@@ -55,5 +58,20 @@ void main() {
 
   test('an unknown icon name still loads, with a placeholder', () {
     expect(const IconSymbol('nope').icon, isNotNull);
+  });
+
+  test('loads a command with no or an unknown action, without one', () async {
+    final commands = CommandsRepository(
+      InMemoryVaultRepository({
+        CommandsRepository.path: '''
+{"commands": [
+  {"id": "a", "name": "Old", "chain": [10], "emoji": "a"},
+  {"id": "b", "name": "New", "chain": [9], "emoji": "b",
+   "action": {"type": "teleport", "list": "Inbox.md"}}
+]}''',
+      }),
+    );
+    final loaded = await commands.read();
+    expect(loaded.map((command) => command.action), [null, null]);
   });
 }

@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/components/app_button.dart';
 import 'package:tick/components/app_sheet.dart';
 import 'package:tick/models/command.dart';
+import 'package:tick/screens/commands/action_sheet.dart';
 import 'package:tick/screens/commands/record_chain_screen.dart';
 import 'package:tick/screens/commands/widgets/chain_preview.dart';
 import 'package:tick/screens/commands/widgets/symbol_picker.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/command_symbol_view.dart';
+import 'package:tick/screens/settings/widgets/settings_section.dart';
 
 /// Creates a command, or edits [command] (with the option to delete it).
 ///
@@ -39,6 +41,7 @@ class _CommandFormState extends State<CommandForm> {
   late CommandSymbol _symbol =
       widget.command?.symbol ?? const IconSymbol('bolt');
   late List<int> _chain = widget.command?.chain ?? widget.chain;
+  late CommandAction? _action = widget.command?.action;
   bool _saving = false;
   bool _failed = false;
 
@@ -64,6 +67,7 @@ class _CommandFormState extends State<CommandForm> {
           name: _name.text.trim(),
           chain: _chain,
           symbol: _symbol,
+          action: _action,
         );
         await commands.update(saved);
       } else {
@@ -71,6 +75,7 @@ class _CommandFormState extends State<CommandForm> {
           name: _name.text,
           chain: _chain,
           symbol: _symbol,
+          action: _action,
         );
       }
       if (mounted) Navigator.of(context).pop(saved);
@@ -82,6 +87,11 @@ class _CommandFormState extends State<CommandForm> {
         });
       }
     }
+  }
+
+  Future<void> _pickAction() async {
+    final action = await showActionSheet(context, current: _action);
+    if (mounted && action != null) setState(() => _action = action);
   }
 
   Future<void> _record() async {
@@ -127,7 +137,10 @@ class _CommandFormState extends State<CommandForm> {
       listenable: _name,
       builder: (context, _) {
         final nameProblem = CommandsCubit.nameProblem(_name.text);
-        final canSave = nameProblem == null && chainProblem == null;
+        final canSave =
+            nameProblem == null &&
+            chainProblem == null &&
+            CommandsCubit.actionProblem(_action) == null;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,6 +168,16 @@ class _CommandFormState extends State<CommandForm> {
             SymbolPicker(
               value: _symbol,
               onChanged: (symbol) => setState(() => _symbol = symbol),
+            ),
+            _Label('Action', theme),
+            SettingsSection(
+              children: [
+                SettingsTile(
+                  icon: actionIcon(_action),
+                  label: describeAction(_action),
+                  onTap: _pickAction,
+                ),
+              ],
             ),
             _Label('Chain', theme),
             if (_chain.isEmpty)

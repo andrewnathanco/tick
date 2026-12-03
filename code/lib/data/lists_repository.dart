@@ -80,6 +80,11 @@ class ListsRepository {
     return [ListRef.inbox, ...named];
   }
 
+  /// Whether there's a list at [path]. The Inbox always counts, even before
+  /// its file exists.
+  Future<bool> hasList(String path) async =>
+      path == inboxPath || await _vault.exists(path);
+
   /// The list at [path], or an empty list if its file doesn't exist yet.
   Future<TaskList> read(String path) async {
     if (!await _vault.exists(path)) return TaskList.empty();

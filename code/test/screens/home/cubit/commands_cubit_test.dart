@@ -163,6 +163,7 @@ void main() {
         name: ' Groceries ',
         chain: [10, 7],
         symbol: const EmojiSymbol('🛒'),
+        action: _inbox,
       );
 
       expect(created.name, 'Groceries');
@@ -175,6 +176,7 @@ void main() {
         name: 'Timer',
         chain: [11, 8],
         symbol: const IconSymbol('timer'),
+        action: _inbox,
       );
       final other = CommandsCubit(CommandsRepository(vault));
       addTearDown(other.close);
@@ -188,13 +190,24 @@ void main() {
         name: 'A',
         chain: [10, 7],
         symbol: const EmojiSymbol('a'),
+        action: _inbox,
       );
       await expectLater(
-        cubit.create(name: ' ', chain: [9], symbol: const EmojiSymbol('b')),
+        cubit.create(
+          name: ' ',
+          chain: [9],
+          symbol: const EmojiSymbol('b'),
+          action: _inbox,
+        ),
         throwsArgumentError,
       );
       await expectLater(
-        cubit.create(name: 'B', chain: [10, 7], symbol: const EmojiSymbol('b')),
+        cubit.create(
+          name: 'B',
+          chain: [10, 7],
+          symbol: const EmojiSymbol('b'),
+          action: _inbox,
+        ),
         throwsArgumentError,
       );
       expect(cubit.state, hasLength(1));
@@ -205,6 +218,7 @@ void main() {
         name: 'A',
         chain: [10, 7],
         symbol: const EmojiSymbol('a'),
+        action: _inbox,
       );
       final renamed = created.copyWith(name: 'B');
       await cubit.update(renamed);
@@ -218,11 +232,13 @@ void main() {
         name: 'A',
         chain: [10],
         symbol: const EmojiSymbol('a'),
+        action: _inbox,
       );
       final b = await cubit.create(
         name: 'B',
         chain: [9],
         symbol: const EmojiSymbol('b'),
+        action: _inbox,
       );
       final index = await cubit.delete(a);
       expect(cubit.state, [b]);
@@ -237,6 +253,7 @@ void main() {
         name: 'A',
         chain: [10],
         symbol: const EmojiSymbol('a'),
+        action: _inbox,
       );
       expect(cubit.chainProblem([]), 'Draw a chain');
       expect(cubit.chainProblem([10]), 'Already used by "A"');
@@ -244,7 +261,58 @@ void main() {
       expect(cubit.chainProblem([9]), isNull);
     });
   });
+
+  group('lists', () {
+    late CommandsCubit cubit;
+    const groceries = 'Lists/Groceries.md';
+
+    setUp(() => cubit = CommandsCubit(_repository()));
+    tearDown(() => cubit.close());
+
+    Future<Command> make(String name, List<int> chain, String list) =>
+        cubit.create(
+          name: name,
+          chain: chain,
+          symbol: const EmojiSymbol('x'),
+          action: AddToListAction(list),
+        );
+
+    test('requires an action', () async {
+      await expectLater(
+        cubit.create(
+          name: 'A',
+          chain: [10],
+          symbol: const EmojiSymbol('a'),
+          action: null,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('finds and deletes the commands using a list', () async {
+      final a = await make('A', [10], groceries);
+      final b = await make('B', [9], 'Inbox.md');
+      final c = await make('C', [11], groceries);
+
+      expect(cubit.usingList(groceries), [a, c]);
+      await cubit.deleteAll(cubit.usingList(groceries));
+      expect(cubit.state, [b]);
+    });
+
+    test('moves commands to a renamed list', () async {
+      final a = await make('A', [10], groceries);
+      final b = await make('B', [9], 'Inbox.md');
+      await cubit.moveList(groceries, 'Lists/Shopping.md');
+
+      expect(cubit.state, [
+        a.copyWith(action: const AddToListAction('Lists/Shopping.md')),
+        b,
+      ]);
+    });
+  });
 }
 
 CommandsRepository _repository() =>
     CommandsRepository(InMemoryVaultRepository());
+
+const _inbox = OpenListAction('Inbox.md');

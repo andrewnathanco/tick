@@ -31,18 +31,23 @@ class CommandsCubit extends Cubit<List<Command>> {
   static String? nameProblem(String name) =>
       name.trim().isEmpty ? 'Enter a name' : null;
 
-  /// Adds and saves a command. Throws [ArgumentError] if the name or chain
-  /// has a problem.
+  static String? actionProblem(CommandAction? action) =>
+      action == null ? 'Choose an action' : null;
+
+  /// Adds and saves a command. Throws [ArgumentError] if the name, chain
+  /// or action has a problem.
   Future<Command> create({
     required String name,
     required List<int> chain,
     required CommandSymbol symbol,
+    required CommandAction? action,
   }) async {
     final command = Command(
       id: DateTime.now().microsecondsSinceEpoch.toRadixString(36),
       name: name.trim(),
       chain: List.unmodifiable(chain),
       symbol: symbol,
+      action: action,
     );
     _check(command);
     await _save([...state, command]);
@@ -50,7 +55,7 @@ class CommandsCubit extends Cubit<List<Command>> {
   }
 
   /// Replaces the command with [command]'s id, and saves. Throws
-  /// [ArgumentError] if the name or chain has a problem.
+  /// [ArgumentError] if the name, chain or action has a problem.
   Future<void> update(Command command) async {
     _check(command, editing: command);
     await _save([
@@ -74,9 +79,42 @@ class CommandsCubit extends Cubit<List<Command>> {
     await _save(commands);
   }
 
+  /// The commands whose action uses the list at [path].
+  List<Command> usingList(String path) => [
+    for (final command in state)
+      if (command.action?.listPath == path) command,
+  ];
+
+  /// Deletes [commands] in one save, e.g. along with the list they use.
+  Future<void> deleteAll(Iterable<Command> commands) async {
+    final ids = {for (final command in commands) command.id};
+    await _save([
+      for (final command in state)
+        if (!ids.contains(command.id)) command,
+    ]);
+  }
+
+  /// Saves [commands] as the whole set, e.g. to put back what [deleteAll]
+  /// removed when what followed it failed.
+  Future<void> replaceAll(List<Command> commands) => _save(commands);
+
+  /// Points every command using the list at [oldPath] to [newPath], after
+  /// the list is renamed.
+  Future<void> moveList(String oldPath, String newPath) async {
+    if (usingList(oldPath).isEmpty) return;
+    await _save([
+      for (final command in state)
+        if (command.action case final action? when action.listPath == oldPath)
+          command.copyWith(action: action.withListPath(newPath))
+        else
+          command,
+    ]);
+  }
+
   void _check(Command command, {Command? editing}) {
     final problem =
         nameProblem(command.name) ??
+        actionProblem(command.action) ??
         chainProblem(command.chain, editing: editing);
     if (problem != null) throw ArgumentError(problem);
   }

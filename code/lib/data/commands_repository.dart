@@ -8,8 +8,14 @@ import 'package:tick/models/command.dart';
 /// ```json
 /// {
 ///   "commands": [
-///     {"id": "k3x9", "name": "Groceries", "chain": [10, 7], "emoji": "🛒"},
-///     {"id": "k3xa", "name": "Timer", "chain": [11, 8], "icon": "timer"}
+///     {
+///       "id": "k3x9", "name": "Groceries", "chain": [10, 7], "emoji": "🛒",
+///       "action": {"type": "openList", "list": "Lists/Groceries.md"}
+///     },
+///     {
+///       "id": "k3xa", "name": "Idea", "chain": [11, 8], "icon": "idea",
+///       "action": {"type": "addToList", "list": "Inbox.md"}
+///     }
 ///   ]
 /// }
 /// ```
@@ -50,7 +56,27 @@ class CommandsRepository {
       EmojiSymbol(:final emoji) => {'emoji': emoji},
       IconSymbol(:final name) => {'icon': name},
     },
+    if (command.action case final action?) 'action': _actionToJson(action),
   };
+
+  static Map<String, Object?> _actionToJson(
+    CommandAction action,
+  ) => switch (action) {
+    OpenListAction(:final listPath) => {'type': 'openList', 'list': listPath},
+    AddToListAction(:final listPath) => {'type': 'addToList', 'list': listPath},
+  };
+
+  /// Null for a missing or unknown action, so the command still loads.
+  static CommandAction? _actionFromJson(Object? json) {
+    if (json is! Map) return null;
+    final list = json['list'];
+    if (list is! String) return null;
+    return switch (json['type']) {
+      'openList' => OpenListAction(list),
+      'addToList' => AddToListAction(list),
+      _ => null,
+    };
+  }
 
   static Command? _fromJson(Object? json) {
     if (json is! Map) return null;
@@ -75,6 +101,7 @@ class CommandsRepository {
       name: name,
       chain: chain.cast<int>(),
       symbol: symbol,
+      action: _actionFromJson(json['action']),
     );
   }
 }

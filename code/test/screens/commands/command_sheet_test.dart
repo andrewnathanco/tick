@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
+import 'package:tick/data/lists_repository.dart';
 import 'package:tick/models/command.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/commands/record_chain_screen.dart';
@@ -21,13 +22,15 @@ void main() {
     Command? command,
     List<int> chain = const [],
   }) async {
-    commands = CommandsCubit(CommandsRepository(InMemoryVaultRepository()));
+    final vault = InMemoryVaultRepository({'Lists/Groceries.md': ''});
+    commands = CommandsCubit(CommandsRepository(vault));
     addTearDown(commands.close);
     if (command != null) {
       await commands.create(
         name: command.name,
         chain: command.chain,
         symbol: command.symbol,
+        action: command.action ?? const OpenListAction('Inbox.md'),
       );
       command = commands.state.single;
     }
@@ -38,18 +41,21 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      BlocProvider.value(
-        value: commands,
-        child: MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () async => result = await showCommandSheet(
-                  context,
-                  command: command,
-                  chain: chain,
+      RepositoryProvider.value(
+        value: ListsRepository(vault),
+        child: BlocProvider.value(
+          value: commands,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async => result = await showCommandSheet(
+                    context,
+                    command: command,
+                    chain: chain,
+                  ),
+                  child: const Text('open'),
                 ),
-                child: const Text('open'),
               ),
             ),
           ),
@@ -57,6 +63,16 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  /// Picks "Open a list" with [list] as the command's action.
+  Future<void> pickOpenList(WidgetTester tester, String list) async {
+    await tester.tap(find.text('Choose an action'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open a list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(list));
     await tester.pumpAndSettle();
   }
 
@@ -74,10 +90,18 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('📝'));
     await tester.pump();
+    expect(button(tester, 'Create command').onPressed, isNull); // no action
+
+    await pickOpenList(tester, 'Groceries');
+    expect(find.text('Open Groceries'), findsOneWidget);
     await tester.tap(find.text('Create command'));
     await tester.pumpAndSettle();
 
     expect(commands.state.single.name, 'Notes');
+    expect(
+      commands.state.single.action,
+      const OpenListAction('Lists/Groceries.md'),
+    );
     expect(commands.state.single.chain, [10, 7]);
     expect(commands.state.single.symbol, const EmojiSymbol('📝'));
     expect(result?.name, 'Notes');
@@ -119,6 +143,7 @@ void main() {
     expect(find.byType(ChainPreview), findsOneWidget);
     expect(find.text('Up'), findsOneWidget); // the name is kept
 
+    await pickOpenList(tester, 'Inbox');
     await tester.tap(find.text('Create command'));
     await tester.pumpAndSettle();
     expect(commands.state.single.chain, [10, 7]);
@@ -179,5 +204,32 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(commands.state.single.name, 'Gone');
+  });
+
+  testWidgets('changes the action to adding to a list', (tester) async {
+    await openSheet(
+      tester,
+      command: const Command(
+        id: '',
+        name: 'Idea',
+        chain: [10],
+        symbol: EmojiSymbol('💡'),
+      ),
+    );
+    expect(find.text('Open Inbox'), findsOneWidget);
+
+    await tester.tap(find.text('Open Inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to a list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      commands.state.single.action,
+      const AddToListAction('Lists/Groceries.md'),
+    );
   });
 }
