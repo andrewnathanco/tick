@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/models/pad_feel.dart';
 import 'package:tick/screens/commands/record_chain_screen.dart';
-import 'package:tick/screens/settings/pad_feel_sheet.dart';
+import 'package:tick/screens/settings/app_settings/pad_feel_sheet.dart';
 
-import '../../helpers/fake_device_settings.dart';
+import '../../../helpers/fake_device_settings.dart';
 
 void main() {
   late FakeDeviceSettingsRepository saved;

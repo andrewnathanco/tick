@@ -5,30 +5,25 @@ import 'package:tick/data/lists_repository.dart';
 
 /// A list name field that flags problems as they're typed (empty, hidden,
 /// path-like or taken), and a button that saves it. Closes its sheet with
-/// the saved list, or with nothing if a rename left the name as it was.
+/// the saved list.
 class ListNameForm extends StatefulWidget {
   const ListNameForm({
     super.key,
     required this.buttonLabel,
     required this.save,
-    this.renaming,
   });
 
   final String buttonLabel;
 
-  /// Creates or renames the list. Throws if that fails.
+  /// Creates the list. Throws if that fails.
   final Future<ListRef> Function(ListsRepository lists, String name) save;
-
-  /// The list being renamed, which may keep its own name. Null for a new
-  /// list.
-  final ListRef? renaming;
 
   @override
   State<ListNameForm> createState() => _ListNameFormState();
 }
 
 class _ListNameFormState extends State<ListNameForm> {
-  late final _name = TextEditingController(text: widget.renaming?.name);
+  final _name = TextEditingController();
 
   /// The vault's lists, to flag a taken name while typing. Empty until
   /// loaded.
@@ -51,20 +46,11 @@ class _ListNameFormState extends State<ListNameForm> {
     super.dispose();
   }
 
-  String? get _problem => ListsRepository.nameProblem(
-    _name.text,
-    existing: _existing,
-    renaming: widget.renaming,
-  );
-
-  bool get _changed => _name.text.trim() != widget.renaming?.name;
+  String? get _problem =>
+      ListsRepository.nameProblem(_name.text, existing: _existing);
 
   Future<void> _save() async {
     if (_problem != null || _saving) return;
-    if (!_changed) {
-      Navigator.of(context).pop();
-      return;
-    }
     setState(() {
       _saving = true;
       _failed = false;
@@ -114,7 +100,7 @@ class _ListNameFormState extends State<ListNameForm> {
               label: widget.buttonLabel,
               fullWidth: true,
               isLoading: _saving,
-              onPressed: _problem == null && _changed ? _save : null,
+              onPressed: _problem == null ? _save : null,
             ),
           ],
         );

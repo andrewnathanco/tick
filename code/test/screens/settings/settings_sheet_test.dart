@@ -21,6 +21,7 @@ void main() {
   late VaultSettingsCubit settings;
   late CommandsCubit commands;
   ListChange? change;
+  ListRef? renamed;
 
   // created inside each test, so saves run on its simulated clock
   Future<void> openSettings(
@@ -50,6 +51,7 @@ void main() {
       );
     }
     change = null;
+    renamed = null;
 
     // a tall screen, so the whole sheet fits
     tester.view.physicalSize = const Size(800, 2000);
@@ -69,8 +71,11 @@ void main() {
             home: Builder(
               builder: (context) => Scaffold(
                 body: TextButton(
-                  onPressed: () async =>
-                      change = await showSettingsSheet(context, list: list),
+                  onPressed: () async => change = await showSettingsSheet(
+                    context,
+                    list: list,
+                    onRenamed: (list) => renamed = list,
+                  ),
                   child: const Text('open'),
                 ),
               ),
@@ -87,11 +92,11 @@ void main() {
       tester.widget<Switch>(find.byType(Switch));
 
   group('list tab', () {
-    testWidgets('opens first, named after the list', (tester) async {
+    testWidgets('opens first, with the list\'s name to edit', (tester) async {
       await openSettings(tester, groceries);
 
-      expect(find.widgetWithText(Tab, 'Groceries'), findsOneWidget);
-      expect(find.text('Rename'), findsOneWidget);
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller?.index, 0);
+      expect(find.widgetWithText(TextField, 'Groceries'), findsOneWidget);
       expect(find.text('Delete list'), findsOneWidget);
       expect(find.text('Switch vault'), findsNothing);
     });
@@ -119,30 +124,59 @@ void main() {
 
       expect(defaultSwitch(tester).value, isTrue);
       expect(defaultSwitch(tester).onChanged, isNull);
-      expect(find.text('Rename'), findsNothing);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      expect(find.text('The Inbox can\'t be renamed'), findsOneWidget);
       expect(find.text('Delete list'), findsNothing);
     });
 
     testWidgets('renames the list, and the default follows it', (tester) async {
       await openSettings(tester, groceries, defaultList: groceries);
-      await tester.tap(find.text('Rename'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Shopping');
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
       expect(vault.files['Lists/Shopping.md'], '- [ ] milk\n- [ ] eggs\n');
       expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
       expect(settings.state?.defaultList, shopping);
-      expect(change?.show, shopping);
-      expect(find.text('Settings'), findsNothing); // closed
+      expect(renamed, shopping);
+    });
+
+    testWidgets('stays open after a rename, on the new name', (tester) async {
+      await openSettings(tester, groceries);
+      await tester.enterText(find.byType(TextField), 'Shopping');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Settings'), findsOneWidget); // still open
+      expect(find.widgetWithText(TextField, 'Shopping'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNothing); // nothing to save
+      expect(find.textContaining('Renamed'), findsNothing); // no message
+
+      // and the rest of the tab acts on the renamed list
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(settings.state?.defaultList, shopping);
+
+      Navigator.of(tester.element(find.text('Default list'))).pop();
+      await tester.pumpAndSettle();
+      expect(change, isNull); // a rename isn't a change to act on at close
+    });
+
+    testWidgets('can rename twice', (tester) async {
+      await openSettings(tester, groceries);
+      for (final name in ['Shopping', 'Market']) {
+        await tester.enterText(find.byType(TextField), name);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      expect(renamed, const ListRef(path: 'Lists/Market.md', name: 'Market'));
+      expect(vault.files.keys, contains('Lists/Market.md'));
+      expect(vault.files.keys, isNot(contains('Lists/Shopping.md')));
     });
 
     testWidgets('flags a taken name while typing', (tester) async {
       await openSettings(tester, groceries);
-      await tester.tap(find.text('Rename'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'work');
       await tester.pump();
 
@@ -150,10 +184,30 @@ void main() {
         find.text('There\'s already a list called "work"'),
         findsOneWidget,
       );
-      final rename = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Rename'),
+      final rename = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.check),
       );
       expect(rename.onPressed, isNull);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(vault.files.containsKey('Lists/Groceries.md'), isTrue);
+      expect(find.text('Settings'), findsOneWidget); // still open
+    });
+
+    testWidgets('shows the rename button only once the name changes', (
+      tester,
+    ) async {
+      await openSettings(tester, groceries);
+      expect(find.byIcon(Icons.check), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Groceries ');
+      await tester.pump();
+      expect(find.byIcon(Icons.check), findsNothing); // same name
+
+      await tester.enterText(find.byType(TextField), 'Shopping');
+      await tester.pump();
+      expect(find.byIcon(Icons.check), findsOneWidget);
     });
 
     testWidgets('deletes the list after confirming', (tester) async {
@@ -195,11 +249,9 @@ void main() {
         groceries,
         actions: [const OpenListAction('Lists/Groceries.md')],
       );
-      await tester.tap(find.text('Rename'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Shopping');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.tap(find.byTooltip('Rename')); // the check
       await tester.pumpAndSettle();
 
       expect(
@@ -286,7 +338,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Switch vault'), findsOneWidget);
-      expect(find.text('Rename'), findsNothing);
+      expect(find.text('Delete list'), findsNothing);
       // the tab bar followed the swipe
       expect(tester.widget<TabBar>(find.byType(TabBar)).controller?.index, 1);
     });
@@ -310,7 +362,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Switch vault'), findsOneWidget);
-      expect(find.text('Rename'), findsNothing);
+      expect(find.text('Delete list'), findsNothing);
     });
 
     testWidgets('picks the default list', (tester) async {

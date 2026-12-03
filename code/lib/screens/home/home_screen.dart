@@ -155,9 +155,16 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Settings can rename or delete the list showing; follow it.
+  /// Settings can rename or delete the list showing; follow it. A rename
+  /// switches to the renamed list behind the open sheet.
   Future<void> _openSettings() async {
-    final change = await showSettingsSheet(context, list: _current);
+    final change = await showSettingsSheet(
+      context,
+      list: _current,
+      onRenamed: (list) {
+        if (mounted) _show(list);
+      },
+    );
     if (!mounted || change == null) return;
     _show(change.show);
     _showMessage(change.message);
