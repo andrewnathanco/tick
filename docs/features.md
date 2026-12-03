@@ -1,12 +1,17 @@
 - general
     - update snack bar, i don't like it at all
+- edit command
+    - reduce padding between buttons
+- plugins/themes
+    - the ability for a user to set their own custom theme
+    - use .svg files from the .tick folder for use of command icons
 - commands
     - chain mode
         - right now we consider a chain to be one of the 12 dots in a pattern, that will equate to a command
         - but is there another version that stacks more complicated commands. so instead of having to reach your thumb very far on the screen, instead it has the concept of layers
         - when you move the action button to one of the first three dots, and hold it, it encodes the first layer
         - then a few options show up
-    - each chain should have an icon or emoji and when you are about to complete the chain, the dot changes to be that emoji or icon
+    - [x] each chain should have an icon or emoji and when you are about to complete the chain, the dot changes to be that emoji or icon
 - list item
     - do we support different item types and if so what properties do they have
         - ? a question

@@ -2,10 +2,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
 import 'package:tick/models/vault.dart';
+import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/vault/select_vault.dart';
 import 'package:tick/theme/app_theme.dart';
@@ -39,7 +41,8 @@ class TickApp extends StatelessWidget {
   }
 }
 
-/// Provides the open vault's [ListsRepository] and [VaultSettingsCubit],
+/// Provides the open vault's [ListsRepository], [VaultSettingsCubit] and
+/// [CommandsCubit],
 /// recreated when another vault opens.
 ///
 /// After the vault is closed they stay until the next one opens: sheets that
@@ -73,6 +76,9 @@ class _VaultScopeState extends State<_VaultScope> {
         BlocProvider(
           create: (_) =>
               VaultSettingsCubit(VaultSettingsRepository(files))..load(),
+        ),
+        BlocProvider(
+          create: (_) => CommandsCubit(CommandsRepository(files))..load(),
         ),
       ],
       child: widget.child,

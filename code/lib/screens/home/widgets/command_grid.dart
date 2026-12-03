@@ -69,10 +69,10 @@ class CommandGrid extends StatelessWidget {
         final lastDot = state.chain.isEmpty ? null : state.chain.last;
         final cubit = context.read<ChainCubit>();
         final suggested = nextDots?.call(state.chain) ?? const <int>{};
-        // only once a chain has started: at rest the pad stays plain dots
-        final completing = state.chain.isEmpty
-            ? const <int, Command>{}
-            : completions?.call(state.chain) ?? const <int, Command>{};
+        // from the first dot on: one-dot commands complete from an empty
+        // chain (the dots are hidden until the button is dragged anyway)
+        final completing =
+            completions?.call(state.chain) ?? const <int, Command>{};
         final visits = <int, int>{};
         for (final cell in state.chain) {
           visits[cell] = (visits[cell] ?? 0) + 1;

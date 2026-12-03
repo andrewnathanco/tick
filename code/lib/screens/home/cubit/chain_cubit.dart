@@ -27,10 +27,19 @@ class ChainCubit extends Cubit<ChainState> {
   /// registered dot (diagonals included), or, for the first dot, one that
   /// neighbors the button's home. The previous dot is excluded, since going
   /// back to it is undo.
-  bool canRegister(int cell) {
+  bool canRegister(int cell) => canFollow(state.chain, cell);
+
+  /// The rule behind [canRegister], for any [chain]; the command editor
+  /// draws chains with it too.
+  static bool canFollow(List<int> chain, int cell) {
     if (cell < 0 || cell >= PadLayout.dotCount) return false;
-    if (cell == previousCell) return false;
-    final from = state.chain.isEmpty ? PadLayout.homeCell : state.chain.last;
+    final previous = switch (chain.length) {
+      0 => null,
+      1 => PadLayout.homeCell,
+      _ => chain[chain.length - 2],
+    };
+    if (cell == previous) return false;
+    final from = chain.isEmpty ? PadLayout.homeCell : chain.last;
     return PadLayout.areNeighbors(from, cell);
   }
 

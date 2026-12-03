@@ -6,6 +6,7 @@ import 'package:tick/components/app_sheet.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
+import 'package:tick/screens/commands/commands_sheet.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
 import 'package:tick/screens/settings/delete_list_sheet.dart';
 import 'package:tick/screens/settings/delete_vault_sheet.dart';
@@ -247,12 +248,19 @@ class AppSettings extends StatelessWidget {
             ),
           ],
         ),
-        // placeholders: these don't do anything yet
-        const SettingsSection(
+        SettingsSection(
           title: 'Command pad',
           children: [
-            SettingsTile(icon: Icons.grid_view, label: 'Commands'),
-            SettingsTile(icon: Icons.timer_outlined, label: 'Hold timings'),
+            SettingsTile(
+              icon: Icons.grid_view,
+              label: 'Commands',
+              onTap: () => showCommandsSheet(context),
+            ),
+            // placeholder: doesn't do anything yet
+            const SettingsTile(
+              icon: Icons.timer_outlined,
+              label: 'Hold timings',
+            ),
           ],
         ),
         SettingsSection(

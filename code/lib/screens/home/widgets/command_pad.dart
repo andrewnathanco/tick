@@ -212,6 +212,8 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
 
   void _onDragEnd() {
     final cancelled = !_locked && _chain.state.chain.isNotEmpty;
+    final chain = _chain.state.chain;
+
     setState(() {
       _revealed = false;
       _locked = false;
@@ -222,14 +224,18 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     _chain.reset();
 
     if (cancelled) {
-      HapticFeedback.lightImpact();
-      widget.onResult(const Cancelled());
+      widget.onResult(LockedIn(chain));
+      HapticFeedback.mediumImpact();
+      _hold.reset(); // hide the ring
+
+      // either way, the button is now on the last dot (if any)
+      _startCloseIfOnLastDot();
     }
   }
 
   /// The hint strip: in the space above the grid, or over the top row with a
   /// background when there isn't enough space.
-  Widget _hints(
+  Widget hints(
     PadLayout layout,
     Widget Function(BuildContext, List<int>) builder,
   ) {
@@ -303,7 +309,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
                 ),
               ),
               if (widget.hintBuilder != null)
-                _hints(layout, widget.hintBuilder!),
+                hints(layout, widget.hintBuilder!),
               Positioned(
                 left: home.dx - GestureFab.size / 2,
                 top: home.dy - GestureFab.size / 2,

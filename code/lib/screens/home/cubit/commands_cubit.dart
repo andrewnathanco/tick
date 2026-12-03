@@ -1,11 +1,91 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:tick/data/commands_repository.dart';
 import 'package:tick/models/command.dart';
 
-/// The open vault's commands.
+/// The open vault's commands: loads them, and saves every change.
 class CommandsCubit extends Cubit<List<Command>> {
-  CommandsCubit([List<Command>? commands]) : super(commands ?? sampleCommands);
+  CommandsCubit(this._commands, [super.initial = const []]);
+
+  final CommandsRepository _commands;
+
+  Future<void> load() async {
+    try {
+      emit(await _commands.read());
+    } catch (_) {
+      // unreadable: carry on with none rather than block the pad
+    }
+  }
+
+  /// Why [chain] can't be used, or null if it can. [editing] is the command
+  /// being changed, which may keep its own chain.
+  String? chainProblem(List<int> chain, {Command? editing}) {
+    if (chain.isEmpty) return 'Draw a chain';
+    final taken = find(chain);
+    if (taken != null && taken.id != editing?.id) {
+      return 'Already used by "${taken.name}"';
+    }
+    return null;
+  }
+
+  static String? nameProblem(String name) =>
+      name.trim().isEmpty ? 'Enter a name' : null;
+
+  /// Adds and saves a command. Throws [ArgumentError] if the name or chain
+  /// has a problem.
+  Future<Command> create({
+    required String name,
+    required List<int> chain,
+    required CommandSymbol symbol,
+  }) async {
+    final command = Command(
+      id: DateTime.now().microsecondsSinceEpoch.toRadixString(36),
+      name: name.trim(),
+      chain: List.unmodifiable(chain),
+      symbol: symbol,
+    );
+    _check(command);
+    await _save([...state, command]);
+    return command;
+  }
+
+  /// Replaces the command with [command]'s id, and saves. Throws
+  /// [ArgumentError] if the name or chain has a problem.
+  Future<void> update(Command command) async {
+    _check(command, editing: command);
+    await _save([
+      for (final existing in state)
+        existing.id == command.id ? command : existing,
+    ]);
+  }
+
+  /// Deletes [command] and saves. Returns where it was, for [restore].
+  Future<int> delete(Command command) async {
+    final index = state.indexWhere((existing) => existing.id == command.id);
+    if (index == -1) return -1;
+    await _save([...state]..removeAt(index));
+    return index;
+  }
+
+  /// Puts back a deleted command at [index], to undo [delete].
+  Future<void> restore(Command command, int index) async {
+    final commands = [...state];
+    commands.insert(index.clamp(0, commands.length), command);
+    await _save(commands);
+  }
+
+  void _check(Command command, {Command? editing}) {
+    final problem =
+        nameProblem(command.name) ??
+        chainProblem(command.chain, editing: editing);
+    if (problem != null) throw ArgumentError(problem);
+  }
+
+  /// Saves first, so the pad never shows a command that wasn't kept.
+  Future<void> _save(List<Command> commands) async {
+    await _commands.write(commands);
+    emit(List.unmodifiable(commands));
+  }
 
   /// The command whose chain is exactly [chain], or null if there's none.
   Command? find(List<int> chain) {
@@ -52,32 +132,3 @@ class CommandsCubit extends Cubit<List<Command>> {
     return true;
   }
 }
-
-/// Hard-coded until commands are saved per vault. Chains assume the 5-row
-/// grid, where 9, 10 and 11 are the dots just above the button.
-const sampleCommands = [
-  Command(
-    id: 'up',
-    name: 'Sample: up',
-    chain: [10, 7],
-    symbol: EmojiSymbol('📝'),
-  ),
-  Command(
-    id: 'up-up',
-    name: 'Sample: up up',
-    chain: [10, 7, 4],
-    symbol: EmojiSymbol('🚀'),
-  ),
-  Command(
-    id: 'left-hook',
-    name: 'Sample: left hook',
-    chain: [10, 6],
-    symbol: IconSymbol(Icons.shopping_cart_outlined),
-  ),
-  Command(
-    id: 'right-side',
-    name: 'Sample: right side',
-    chain: [11, 8, 5],
-    symbol: IconSymbol(Icons.timer_outlined),
-  ),
-];

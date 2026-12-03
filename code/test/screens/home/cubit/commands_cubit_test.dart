@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tick/data/commands_repository.dart';
+import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 
@@ -24,7 +26,9 @@ void main() {
     );
 
     late CommandsCubit cubit;
-    setUp(() => cubit = CommandsCubit(const [short, long, other]));
+    setUp(
+      () => cubit = CommandsCubit(_repository(), const [short, long, other]),
+    );
     tearDown(() => cubit.close());
 
     test('finds the command with exactly that chain', () {
@@ -71,7 +75,9 @@ void main() {
     );
 
     late CommandsCubit cubit;
-    setUp(() => cubit = CommandsCubit(const [long, short, other]));
+    setUp(
+      () => cubit = CommandsCubit(_repository(), const [long, short, other]),
+    );
     tearDown(() => cubit.close());
 
     test('an empty chain could become any command', () {
@@ -100,12 +106,6 @@ void main() {
     });
   });
 
-  test('starts with the sample commands by default', () {
-    final cubit = CommandsCubit();
-    expect(cubit.state, sampleCommands);
-    cubit.close();
-  });
-
   group('CommandsCubit.completions', () {
     const short = Command(
       id: 'short',
@@ -127,7 +127,9 @@ void main() {
     );
 
     late CommandsCubit cubit;
-    setUp(() => cubit = CommandsCubit(const [short, long, side]));
+    setUp(
+      () => cubit = CommandsCubit(_repository(), const [short, long, side]),
+    );
     tearDown(() => cubit.close());
 
     test('maps each completing dot to its command', () {
@@ -143,4 +145,106 @@ void main() {
       expect(cubit.completions([11]), isEmpty);
     });
   });
+
+  group('saving', () {
+    late InMemoryVaultRepository vault;
+    late CommandsCubit cubit;
+
+    setUp(() {
+      vault = InMemoryVaultRepository();
+      cubit = CommandsCubit(CommandsRepository(vault));
+    });
+    tearDown(() => cubit.close());
+
+    Future<List<Command>> saved() => CommandsRepository(vault).read();
+
+    test('creates a command and saves it', () async {
+      final created = await cubit.create(
+        name: ' Groceries ',
+        chain: [10, 7],
+        symbol: const EmojiSymbol('🛒'),
+      );
+
+      expect(created.name, 'Groceries');
+      expect(cubit.state, [created]);
+      expect(await saved(), [created]);
+    });
+
+    test('loads what was saved', () async {
+      final created = await cubit.create(
+        name: 'Timer',
+        chain: [11, 8],
+        symbol: const IconSymbol('timer'),
+      );
+      final other = CommandsCubit(CommandsRepository(vault));
+      addTearDown(other.close);
+      await other.load();
+
+      expect(other.state, [created]);
+    });
+
+    test('refuses an empty name or a chain already used', () async {
+      await cubit.create(
+        name: 'A',
+        chain: [10, 7],
+        symbol: const EmojiSymbol('a'),
+      );
+      await expectLater(
+        cubit.create(name: ' ', chain: [9], symbol: const EmojiSymbol('b')),
+        throwsArgumentError,
+      );
+      await expectLater(
+        cubit.create(name: 'B', chain: [10, 7], symbol: const EmojiSymbol('b')),
+        throwsArgumentError,
+      );
+      expect(cubit.state, hasLength(1));
+    });
+
+    test('updates a command, which may keep its own chain', () async {
+      final created = await cubit.create(
+        name: 'A',
+        chain: [10, 7],
+        symbol: const EmojiSymbol('a'),
+      );
+      final renamed = created.copyWith(name: 'B');
+      await cubit.update(renamed);
+
+      expect(cubit.state, [renamed]);
+      expect(await saved(), [renamed]);
+    });
+
+    test('deletes and restores a command in its place', () async {
+      final a = await cubit.create(
+        name: 'A',
+        chain: [10],
+        symbol: const EmojiSymbol('a'),
+      );
+      final b = await cubit.create(
+        name: 'B',
+        chain: [9],
+        symbol: const EmojiSymbol('b'),
+      );
+      final index = await cubit.delete(a);
+      expect(cubit.state, [b]);
+
+      await cubit.restore(a, index);
+      expect(cubit.state, [a, b]);
+      expect(await saved(), [a, b]);
+    });
+
+    test('describes chain problems', () async {
+      final a = await cubit.create(
+        name: 'A',
+        chain: [10],
+        symbol: const EmojiSymbol('a'),
+      );
+      expect(cubit.chainProblem([]), 'Draw a chain');
+      expect(cubit.chainProblem([10]), 'Already used by "A"');
+      expect(cubit.chainProblem([10], editing: a), isNull);
+      expect(cubit.chainProblem([9]), isNull);
+    });
+  });
 }
+
+CommandsRepository _repository() =>
+    CommandsRepository(InMemoryVaultRepository());

@@ -3,6 +3,7 @@ import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
+import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
@@ -19,8 +20,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // created here so each vault (each HomeScreen) gets its own commands
-  final _commands = CommandsCubit();
+  late final _commands = context.read<CommandsCubit>();
 
   /// Starts on the vault's default list (loaded before this screen).
   late ListRef _current =
@@ -45,6 +45,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _showMessage(change.message);
   }
 
+  /// A chain with no command yet: offer to make one.
+  Future<void> _createCommand(List<int> chain) async {
+    final created = await showCommandSheet(context, chain: chain);
+    if (mounted && created != null) {
+      _showMessage('Created "${created.name}"');
+    }
+  }
+
   void _show(ListRef list) {
     if (list == _current) return;
     final previous = _list;
@@ -59,7 +67,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _list.close();
-    _commands.close();
     super.dispose();
   }
 
@@ -71,11 +78,11 @@ class _HomeScreenState extends State<HomeScreen> {
         break; // search isn't built yet
       case LockedIn(:final chain):
         final command = _commands.find(chain);
-        _showMessage(
-          command == null
-              ? 'No command for this chain'
-              : 'Ran: ${command.name}', // nothing actually runs yet
-        );
+        if (command == null) {
+          _createCommand(chain);
+        } else {
+          _showMessage('Ran: ${command.name}'); // nothing actually runs yet
+        }
       case Cancelled():
         break;
     }
@@ -97,10 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
-      providers: [
-        BlocProvider.value(value: _commands),
-        BlocProvider.value(value: _list),
-      ],
+      providers: [BlocProvider.value(value: _list)],
       child: Scaffold(
         body: SafeArea(
           child: CommandPad(

@@ -17,7 +17,14 @@ void main() {
     id: 'cart',
     name: 'Cart',
     chain: [10, 6],
-    symbol: IconSymbol(Icons.shopping_cart_outlined),
+    symbol: IconSymbol('cart'),
+  );
+
+  const single = Command(
+    id: 'single',
+    name: 'Single',
+    chain: [9],
+    symbol: EmojiSymbol('⭐'),
   );
 
   Future<ChainCubit> showGrid(WidgetTester tester) async {
@@ -40,6 +47,7 @@ void main() {
             openProgress: kAlwaysDismissedAnimation,
             button: button,
             completions: (chain) => {
+              if (chain.isEmpty) 9: single,
               if (chain.length == 1 && chain.first == 10) ...{7: note, 6: cart},
             },
           ),
@@ -49,9 +57,10 @@ void main() {
     return chain;
   }
 
-  testWidgets('shows plain dots before a chain starts', (tester) async {
+  testWidgets('shows one-dot commands before a chain starts', (tester) async {
     await showGrid(tester);
 
+    expect(find.text('⭐'), findsOneWidget);
     expect(find.text('📝'), findsNothing);
     expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
   });

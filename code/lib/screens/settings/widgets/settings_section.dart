@@ -51,14 +51,18 @@ class SettingsSection extends StatelessWidget {
 class SettingsTile extends StatelessWidget {
   const SettingsTile({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.label,
     this.onTap,
     this.trailing,
     this.destructive = false,
   });
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Shown instead of [icon], e.g. an emoji.
+  final Widget? leading;
   final String label;
   final VoidCallback? onTap;
 
@@ -75,7 +79,9 @@ class SettingsTile extends StatelessWidget {
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: destructive ? colors.error : colors.onSurface),
+      leading:
+          leading ??
+          Icon(icon, color: destructive ? colors.error : colors.onSurface),
       title: Text(
         label,
         style: destructive ? TextStyle(color: colors.error) : null,
