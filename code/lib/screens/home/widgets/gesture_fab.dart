@@ -2,9 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// The main button: tap it, or drag it around and it snaps back on release.
 class GestureFab extends StatefulWidget {
-  const GestureFab({super.key, required this.onPressed});
+  const GestureFab({
+    super.key,
+    required this.onPressed,
+    this.onDragStart,
+    this.onDragEnd,
+  });
 
   final VoidCallback onPressed;
+  final VoidCallback? onDragStart;
+  final VoidCallback? onDragEnd;
+
+  /// Width and height of the button (FloatingActionButton.large).
+  static const size = 96.0;
 
   @override
   State<GestureFab> createState() => _GestureFabState();
@@ -14,17 +24,24 @@ class _GestureFabState extends State<GestureFab> {
   Offset _drag = Offset.zero;
   bool _dragging = false;
 
+  void _start() {
+    setState(() => _dragging = true);
+    widget.onDragStart?.call();
+  }
+
   void _reset() {
+    final wasDragging = _dragging;
     setState(() {
       _dragging = false;
       _drag = Offset.zero; // send the button home
     });
+    if (wasDragging) widget.onDragEnd?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onPanStart: (_) => setState(() => _dragging = true),
+      onPanStart: (_) => _start(),
       onPanUpdate: (details) => setState(() => _drag += details.delta),
       onPanEnd: (_) => _reset(),
       onPanCancel: _reset,
