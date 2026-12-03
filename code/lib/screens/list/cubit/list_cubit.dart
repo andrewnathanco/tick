@@ -31,21 +31,37 @@ class ListCubit extends Cubit<ListState> {
     }
   }
 
-  Future<void> add(String text) => _change(() => _lists.addItem(path, text));
+  // Each change returns whether it was saved.
 
-  Future<void> setDone(int index, TaskItem item, bool done) =>
+  Future<bool> add(String text) => _change(() => _lists.addItem(path, text));
+
+  /// Adds several items in order, in one save.
+  Future<bool> addAll(List<String> texts) =>
+      _change(() => _lists.addItems(path, texts));
+
+  Future<bool> setDone(int index, TaskItem item, bool done) =>
       _change(() => _lists.setDone(path, index, item, done));
 
-  Future<void> remove(int index, TaskItem item) =>
+  Future<bool> remove(int index, TaskItem item) =>
       _change(() => _lists.removeItem(path, index, item));
 
-  Future<void> _change(Future<TaskList> Function() change) async {
+  Future<bool> edit(int index, TaskItem item, String text) =>
+      _change(() => _lists.editItem(path, index, item, text));
+
+  /// Puts back an item that was removed from [index], to undo [remove].
+  Future<bool> restore(int index, TaskItem item) =>
+      _change(() => _lists.insertItem(path, index, item));
+
+  Future<bool> _change(Future<TaskList> Function() change) async {
     try {
       emit(ListState(list: await change()));
+      return true;
     } on ListItemChanged {
       await load(); // the file changed elsewhere: show what's there now
+      return false;
     } catch (error) {
       emit(ListState(list: state.list, error: error));
+      return false;
     }
   }
 }

@@ -110,4 +110,33 @@ void main() {
           .having((s) => s.error, 'error', isA<ArgumentError>()),
     ],
   );
+
+  blocTest<ListCubit, ListState>(
+    'edits an item',
+    build: () => inbox({'Inbox.md': '- [ ] milk\n'}),
+    act: (cubit) async {
+      await cubit.load();
+      await cubit.edit(0, const TaskItem('milk'), 'oat milk');
+    },
+    expect: () => [
+      hasItems(const [TaskItem('milk')]),
+      hasItems(const [TaskItem('oat milk')]),
+    ],
+  );
+
+  blocTest<ListCubit, ListState>(
+    'restores a removed item where it was',
+    build: () => inbox({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'}),
+    act: (cubit) async {
+      await cubit.load();
+      await cubit.remove(0, const TaskItem('milk'));
+      await cubit.restore(0, const TaskItem('milk'));
+    },
+    expect: () => [
+      hasItems(const [TaskItem('milk'), TaskItem('eggs')]),
+      hasItems(const [TaskItem('eggs')]),
+      hasItems(const [TaskItem('milk'), TaskItem('eggs')]),
+    ],
+    verify: (_) => expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n'),
+  );
 }

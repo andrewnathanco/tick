@@ -152,4 +152,49 @@ void main() {
       expect(() => TaskList.empty().removeItem(0), throwsRangeError);
     });
   });
+
+  group('insertItem', () {
+    test('puts an item back where it was removed', () {
+      final list = TaskList.parse('# T\n- [ ] a\n- [x] b\n- [ ] c\n');
+      final removed = list.removeItem(1);
+      expect(
+        removed.insertItem(1, const TaskItem('b', done: true)).toMarkdown(),
+        '# T\n- [ ] a\n- [x] b\n- [ ] c\n',
+      );
+    });
+
+    test('adds after the last task when the index is past the end', () {
+      final list = TaskList.parse('- [ ] a\n\nnotes\n');
+      expect(
+        list.insertItem(5, const TaskItem('b')).toMarkdown(),
+        '- [ ] a\n- [ ] b\n\nnotes\n',
+      );
+    });
+
+    test('creates the first line of an empty list', () {
+      expect(
+        TaskList.empty().insertItem(0, const TaskItem('a')).toMarkdown(),
+        '- [ ] a\n',
+      );
+    });
+  });
+
+  group('editItem', () {
+    test('changes the text, keeping indent, bullet and box', () {
+      final list = TaskList.parse('# T\n  * [X] eggs\n');
+      expect(
+        list.editItem(0, 'ten eggs').toMarkdown(),
+        '# T\n  * [X] ten eggs\n',
+      );
+    });
+
+    test('turns line breaks into spaces and trims', () {
+      final list = TaskList.parse('- [ ] a\n');
+      expect(list.editItem(0, ' b\nc ').items, const [TaskItem('b c')]);
+    });
+
+    test('throws for an item that does not exist', () {
+      expect(() => TaskList.empty().editItem(0, 'a'), throwsRangeError);
+    });
+  });
 }

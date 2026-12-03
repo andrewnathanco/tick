@@ -84,6 +84,19 @@ class ListsRepository {
     return _update(path, (list) => list.addItem(text));
   }
 
+  /// Adds each of [texts] to the bottom of the list at [path], in order, in
+  /// a single save. Throws [ArgumentError] if there are none or any is
+  /// empty, without adding any.
+  Future<TaskList> addItems(String path, List<String> texts) async {
+    if (texts.isEmpty || texts.any((text) => text.trim().isEmpty)) {
+      throw ArgumentError.value(texts, 'texts', 'must all have text');
+    }
+    return _update(
+      path,
+      (list) => texts.fold(list, (list, text) => list.addItem(text)),
+    );
+  }
+
   /// Checks or unchecks [item], which the caller saw at [index].
   ///
   /// If the file changed since and [index] holds something else, the first
@@ -99,6 +112,28 @@ class ListsRepository {
   /// in [setDone].
   Future<TaskList> removeItem(String path, int index, TaskItem item) =>
       _update(path, (list) => list.removeItem(_find(path, list, index, item)));
+
+  /// Changes [item]'s text, which the caller saw at [index]. Found the same
+  /// way as in [setDone]. Throws [ArgumentError] if [text] is empty.
+  Future<TaskList> editItem(
+    String path,
+    int index,
+    TaskItem item,
+    String text,
+  ) async {
+    if (text.trim().isEmpty) {
+      throw ArgumentError.value(text, 'text', 'must not be empty');
+    }
+    return _update(
+      path,
+      (list) => list.editItem(_find(path, list, index, item), text),
+    );
+  }
+
+  /// Puts [item] back at [index] (or at the bottom, if the list is now
+  /// shorter), creating the file if needed. Used to undo [removeItem].
+  Future<TaskList> insertItem(String path, int index, TaskItem item) =>
+      _update(path, (list) => list.insertItem(index, item));
 
   /// Creates an empty list called [name] in the `Lists` folder.
   ///

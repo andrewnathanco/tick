@@ -1,9 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/data/task_list_format.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
+import 'package:tick/screens/list/item_sheet.dart';
 
 /// Shows the list from the nearest [ListCubit]: a title, then its items with
-/// checkboxes. Checking one off saves it straight away.
+/// checkboxes. Checking one off saves it straight away; tapping its text
+/// opens the item sheet.
 class TaskListView extends StatelessWidget {
   const TaskListView({
     super.key,
@@ -16,6 +20,60 @@ class TaskListView extends StatelessWidget {
   /// Around the scrolling list, e.g. to keep the last items clear of the
   /// command pad's bottom row.
   final EdgeInsets padding;
+
+  Future<void> _openItem(BuildContext context, int index, TaskItem item) async {
+    final list = context.read<ListCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final action = await showItemSheet(
+      context,
+      list: list,
+      listName: title,
+      index: index,
+      item: item,
+    );
+
+    switch (action) {
+      case ItemAction.copy:
+        await Clipboard.setData(ClipboardData(text: item.text));
+        _showMessage(messenger, 'Copied');
+      case ItemAction.delete:
+        if (!await list.remove(index, item)) {
+          _showMessage(messenger, 'Couldn\'t delete "${item.text}"');
+          return;
+        }
+        HapticFeedback.lightImpact();
+        _showMessage(
+          messenger,
+          'Deleted "${item.text}"',
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => list.restore(index, item),
+          ),
+        );
+      case null:
+        break;
+    }
+  }
+
+  /// A floating message above the bottom [padding], so it clears the pad.
+  void _showMessage(
+    ScaffoldMessengerState messenger,
+    String text, {
+    SnackBarAction? action,
+  }) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+          action: action,
+          // with an action, snackbars stay until dismissed unless told not to
+          persist: false,
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(16, 0, 16, padding.bottom),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +102,15 @@ class TaskListView extends StatelessWidget {
               const _Message('Nothing here yet')
             else
               for (final (index, item) in items.indexed)
-                CheckboxListTile(
-                  value: item.done,
-                  controlAffinity: ListTileControlAffinity.leading,
+                ListTile(
+                  leading: Checkbox(
+                    value: item.done,
+                    onChanged: (done) => context.read<ListCubit>().setDone(
+                      index,
+                      item,
+                      done ?? false,
+                    ),
+                  ),
                   title: Text(
                     item.text,
                     style: item.done
@@ -56,11 +120,7 @@ class TaskListView extends StatelessWidget {
                           )
                         : null,
                   ),
-                  onChanged: (done) => context.read<ListCubit>().setDone(
-                    index,
-                    item,
-                    done ?? false,
-                  ),
+                  onTap: () => _openItem(context, index, item),
                 ),
           ],
         );

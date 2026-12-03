@@ -97,12 +97,26 @@ class TaskList {
 
   /// Adds an unchecked item after the last task in the file, or at the end
   /// if there are none yet. Line breaks in [text] become spaces.
-  TaskList addItem(String text) {
-    final clean = text.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
-    final line = _TaskLine(prefix: '- ', box: ' ', gap: ' ', text: clean);
+  TaskList addItem(String text) => insertItem(items.length, TaskItem(text));
 
-    final lastTask = _lines.lastIndexWhere((line) => line is _TaskLine);
-    final at = lastTask == -1 ? _lines.length : lastTask + 1;
+  /// Puts [item] back as item [index]: before the task now at [index], or
+  /// after the last task if [index] is past the end. Used to undo a delete.
+  /// Line breaks in its text become spaces.
+  TaskList insertItem(int index, TaskItem item) {
+    final line = _TaskLine(
+      prefix: '- ',
+      box: item.done ? 'x' : ' ',
+      gap: ' ',
+      text: _clean(item.text),
+    );
+
+    final int at;
+    if (index >= 0 && index < items.length) {
+      at = _lineOfItem(index);
+    } else {
+      final lastTask = _lines.lastIndexWhere((line) => line is _TaskLine);
+      at = lastTask == -1 ? _lines.length : lastTask + 1;
+    }
     return TaskList._(
       [..._lines]..insert(at, line),
       _lineBreak,
@@ -110,6 +124,11 @@ class TaskList {
       _lines.isEmpty || _endsWithLineBreak,
     );
   }
+
+  /// Changes item [index]'s text, keeping its bullet, indent and box. Line
+  /// breaks in [text] become spaces.
+  TaskList editItem(int index, String text) =>
+      _replaceItem(index, (line) => line.copyWith(text: _clean(text)));
 
   /// Checks or unchecks item [index].
   TaskList setDone(int index, bool done) => _replaceItem(index, (line) {
@@ -133,6 +152,9 @@ class TaskList {
     lines[at] = change(lines[at] as _TaskLine);
     return TaskList._(lines, _lineBreak, _endsWithLineBreak);
   }
+
+  static String _clean(String text) =>
+      text.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
 
   int _lineOfItem(int index) {
     var seen = 0;
@@ -181,8 +203,12 @@ class _TaskLine extends _Line {
 
   bool get done => box != ' ';
 
-  _TaskLine copyWith({String? box}) =>
-      _TaskLine(prefix: prefix, box: box ?? this.box, gap: gap, text: text);
+  _TaskLine copyWith({String? box, String? text}) => _TaskLine(
+    prefix: prefix,
+    box: box ?? this.box,
+    gap: gap,
+    text: text ?? this.text,
+  );
 
   @override
   String toText() => '$prefix[$box]$gap$text';

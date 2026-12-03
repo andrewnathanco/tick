@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/lists_repository.dart';
+import 'package:tick/screens/capture/capture_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
@@ -72,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         body: SafeArea(
           child: CommandPad(
-            onTap: () {},
+            onTap: () => showCaptureSheet(context, list: _inbox),
             onResult: _onResult,
             nextDots: _commands.nextDots,
             child: const TaskListView(

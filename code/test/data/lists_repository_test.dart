@@ -86,6 +86,31 @@ void main() {
     });
   });
 
+  group('addItems', () {
+    test('adds every item in order, in one save', () async {
+      given({'Inbox.md': '- [ ] milk\n'});
+      final updated = await lists.addItems('Inbox.md', ['eggs', 'bread']);
+      expect(updated.items, const [
+        TaskItem('milk'),
+        TaskItem('eggs'),
+        TaskItem('bread'),
+      ]);
+      expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n- [ ] bread\n');
+    });
+
+    test('adds none if any is empty', () async {
+      await expectLater(
+        lists.addItems('Inbox.md', ['eggs', ' ']),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        lists.addItems('Inbox.md', []),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(vault.files, isEmpty);
+    });
+  });
+
   group('setDone', () {
     test('checks the item at the index', () async {
       given({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
@@ -133,6 +158,41 @@ void main() {
         lists.removeItem('Inbox.md', 0, const TaskItem('eggs')),
         throwsA(isA<ListItemChanged>()),
       );
+    });
+  });
+
+  group('editItem', () {
+    test('changes the item text', () async {
+      given({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
+      await lists.editItem('Inbox.md', 1, const TaskItem('eggs'), 'ten eggs');
+      expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] ten eggs\n');
+    });
+
+    test('rejects empty text', () async {
+      given({'Inbox.md': '- [ ] milk\n'});
+      await expectLater(
+        lists.editItem('Inbox.md', 0, const TaskItem('milk'), '  '),
+        throwsArgumentError,
+      );
+      expect(vault.files['Inbox.md'], '- [ ] milk\n');
+    });
+
+    test('throws ListItemChanged if the item is gone', () async {
+      given({'Inbox.md': '- [ ] milk\n'});
+      await expectLater(
+        lists.editItem('Inbox.md', 0, const TaskItem('eggs'), 'x'),
+        throwsA(isA<ListItemChanged>()),
+      );
+    });
+  });
+
+  group('insertItem', () {
+    test('undoes a remove', () async {
+      given({'Inbox.md': '- [ ] milk\n- [x] eggs\n- [ ] bread\n'});
+      const eggs = TaskItem('eggs', done: true);
+      await lists.removeItem('Inbox.md', 1, eggs);
+      await lists.insertItem('Inbox.md', 1, eggs);
+      expect(vault.files['Inbox.md'], '- [ ] milk\n- [x] eggs\n- [ ] bread\n');
     });
   });
 
