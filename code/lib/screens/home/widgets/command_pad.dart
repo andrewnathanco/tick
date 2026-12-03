@@ -5,23 +5,25 @@ import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/command_grid.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
+import 'package:tick/screens/home/widgets/pad_result.dart';
 
 /// The main button and the grid of command dots it's dragged over.
 class CommandPad extends StatefulWidget {
   const CommandPad({
     super.key,
     required this.onTap,
-    required this.onSettings,
-    required this.onSearch,
+    required this.onResult,
     this.child,
     this.holdDuration = const Duration(milliseconds: 10),
-    this.closeDuration = const Duration(milliseconds: 1000),
+    this.closeDuration = const Duration(milliseconds: 500),
     this.openDuration = const Duration(milliseconds: 30),
   });
 
   final VoidCallback onTap;
-  final VoidCallback onSettings;
-  final VoidCallback onSearch;
+
+  /// Called with what happened: search or settings opened, a chain locked
+  /// in, or a chain cancelled.
+  final ValueChanged<PadResult> onResult;
 
   /// The home screen's content, shown behind the pad and hidden while
   /// dragging.
@@ -159,7 +161,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   void _onCloseStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
     HapticFeedback.heavyImpact();
-    debugPrint('Locked in: ${_chain.state.chain}');
+    final chain = _chain.state.chain;
 
     _hold.reset();
     _close.reset();
@@ -168,6 +170,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
       _locked = true;
       _revealed = false;
     });
+    widget.onResult(LockedIn(chain));
   }
 
   void _onOpenStatus(AnimationStatus status) {
@@ -185,14 +188,14 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     });
 
     if (cell == PadLayout.settingsCell) {
-      widget.onSettings();
+      widget.onResult(const OpenSettings());
     } else if (cell == PadLayout.searchCell) {
-      widget.onSearch();
+      widget.onResult(const OpenSearch());
     }
   }
 
   void _onDragEnd() {
-    if (!_locked) debugPrint('Released without locking in');
+    final cancelled = !_locked && _chain.state.chain.isNotEmpty;
     setState(() {
       _revealed = false;
       _locked = false;
@@ -201,6 +204,11 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     _close.reset();
     _open.reset();
     _chain.reset();
+
+    if (cancelled) {
+      HapticFeedback.lightImpact();
+      widget.onResult(const Cancelled());
+    }
   }
 
   @override
@@ -229,8 +237,8 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
               Positioned.fill(
                 child: CommandGrid(
                   layout: layout,
-                  onSettings: widget.onSettings,
-                  onSearch: widget.onSearch,
+                  onSettings: () => widget.onResult(const OpenSettings()),
+                  onSearch: () => widget.onResult(const OpenSearch()),
                   revealed: _revealed,
                   holdProgress: _hold,
                   closeProgress: _close,
