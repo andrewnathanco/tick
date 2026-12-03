@@ -40,7 +40,6 @@ void main() {
           child: CommandGrid(
             layout: PadLayout(const Size(400, 700)),
             onSettings: () {},
-            onSearch: () {},
             revealed: true,
             holdProgress: kAlwaysDismissedAnimation,
             closeProgress: kAlwaysDismissedAnimation,
@@ -50,6 +49,7 @@ void main() {
               if (chain.isEmpty) 9: single,
               if (chain.length == 1 && chain.first == 10) ...{7: note, 6: cart},
             },
+            onPickList: () {},
           ),
         ),
       ),

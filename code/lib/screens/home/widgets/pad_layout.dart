@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 ///     3   4   5
 ///     6   7   8
 ///     9  10  11
-///    12  13  14     search, home (X), settings
+///    12  13  14     lists, home (X), settings
 class PadLayout {
   PadLayout(this.size)
     : cellSide = math.min(
@@ -32,7 +32,7 @@ class PadLayout {
 
   /// Cells 0 to [dotCount] - 1 are dots that can be part of a chain.
   static const dotCount = bottomRow * columns;
-  static const searchCell = dotCount;
+  static const pickListCell = dotCount;
   static const homeCell = dotCount + 1;
   static const settingsCell = dotCount + 2;
 

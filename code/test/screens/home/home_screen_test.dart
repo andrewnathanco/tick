@@ -259,26 +259,64 @@ void main() {
     });
   });
 
-  testWidgets('tapping an item found by search opens its details', (
-    tester,
-  ) async {
-    await showHome(tester, const OpenListAction('Inbox.md'));
-    await tester.tap(find.byTooltip('Search'));
-    await tester.pumpAndSettle();
+  group('lists button', () {
+    testWidgets('tapping it opens the list picker', (tester) async {
+      await showHome(tester, null);
+      await tester.tap(find.byTooltip('Lists'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'egg');
-    await tester.pump();
-    // the result, not the Inbox's rows behind the sheet
-    await tester.tap(find.text('eggs', findRichText: true));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+      expect(find.text('eggs'), findsOneWidget); // now on Groceries
+    });
 
-    expect(find.text('In Groceries · Open'), findsOneWidget); // its sheet
-    expect(find.text('Delete'), findsOneWidget);
+    testWidgets('dragging onto it and holding opens the list picker', (
+      tester,
+    ) async {
+      await showHome(tester, null);
+      final pad = find.byType(CommandPad);
+      final layout = PadLayout(tester.getSize(pad));
+      Offset at(Offset point) => tester.getTopLeft(pad) + point;
 
-    // deleting from there works on the list it came from
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    expect(vault.files['Lists/Groceries.md'], isNot(contains('eggs')));
-    expect(find.text('Groceries'), findsOneWidget); // now on Groceries
+      final gesture = await tester.startGesture(at(layout.home));
+      final target = layout.centerOf(PadLayout.pickListCell);
+      for (var step = 1; step <= 10; step++) {
+        await gesture.moveTo(at(Offset.lerp(layout.home, target, step / 10)!));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 200)); // hold
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Groceries'), findsOneWidget); // in the picker
+      expect(find.byType(TextField), findsOneWidget); // its search field
+    });
   });
+
+  testWidgets(
+    'tapping an item found by search opens its details',
+    // search has no way in from the pad for now; bring this back once it
+    // has a new place
+    skip: true,
+    (tester) async {
+      await showHome(tester, const OpenListAction('Inbox.md'));
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'egg');
+      await tester.pump();
+      // the result, not the Inbox's rows behind the sheet
+      await tester.tap(find.text('eggs', findRichText: true));
+      await tester.pumpAndSettle();
+
+      expect(find.text('In Groceries · Open'), findsOneWidget); // its sheet
+      expect(find.text('Delete'), findsOneWidget);
+
+      // deleting from there works on the list it came from
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(vault.files['Lists/Groceries.md'], isNot(contains('eggs')));
+      expect(find.text('Groceries'), findsOneWidget); // now on Groceries
+    },
+  );
 }

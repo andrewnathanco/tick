@@ -8,14 +8,14 @@ import 'package:tick/screens/home/widgets/command_symbol_view.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
-/// Draws the command pad's cells: 15 chain dots, then search, X and
+/// Draws the command pad's cells: 15 chain dots, then lists, X and
 /// settings.
 class CommandGrid extends StatelessWidget {
   const CommandGrid({
     super.key,
     required this.layout,
+    required this.onPickList,
     required this.onSettings,
-    required this.onSearch,
     required this.revealed,
     required this.holdProgress,
     required this.closeProgress,
@@ -27,7 +27,7 @@ class CommandGrid extends StatelessWidget {
 
   final PadLayout layout;
   final VoidCallback onSettings;
-  final VoidCallback onSearch;
+  final VoidCallback onPickList;
 
   /// Whether the button is being dragged. Everything but settings is hidden
   /// until then.
@@ -39,7 +39,7 @@ class CommandGrid extends StatelessWidget {
   /// How far the hold to lock in the chain has got, from 0 to 1.
   final Animation<double> closeProgress;
 
-  /// How far the hold to open search or settings has got, from 0 to 1.
+  /// How far the hold to open lists or settings has got, from 0 to 1.
   final Animation<double> openProgress;
 
   /// The button's center while dragging, for the chain's trailing line.
@@ -251,8 +251,8 @@ class CommandGrid extends StatelessWidget {
                 ),
               ),
 
-            // the same ring on search or settings while holding to open it
-            if (current == PadLayout.searchCell ||
+            // the same ring on lists or settings while holding to open it
+            if (current == PadLayout.pickListCell ||
                 current == PadLayout.settingsCell)
               _cell(
                 current!,
@@ -273,14 +273,16 @@ class CommandGrid extends StatelessWidget {
                 ),
               ),
 
-            // search stays visible at rest
+            // the list picker stays visible at rest
             _cell(
-              PadLayout.searchCell,
+              PadLayout.pickListCell,
               IconButton(
-                tooltip: 'Search',
-                icon: const Icon(Icons.search),
-                color: current == PadLayout.searchCell ? colors.primary : null,
-                onPressed: onSearch,
+                tooltip: 'Lists',
+                icon: const Icon(Icons.format_list_bulleted),
+                color: current == PadLayout.pickListCell
+                    ? colors.primary
+                    : null,
+                onPressed: onPickList,
               ),
             ),
 

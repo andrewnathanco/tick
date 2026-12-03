@@ -24,7 +24,7 @@ class CommandPad extends StatefulWidget {
 
   final VoidCallback onTap;
 
-  /// Called with what happened: search or settings opened, or a chain
+  /// Called with what happened: the list picker or settings opened, or a chain
   /// locked in.
   final ValueChanged<PadResult> onResult;
 
@@ -48,7 +48,7 @@ class CommandPad extends StatefulWidget {
   /// the chain without letting go. (Letting go locks it in straight away.)
   final Duration closeDuration;
 
-  /// How long the button must stay on the search or settings cell to open
+  /// How long the button must stay on the lists or settings cell to open
   /// it. Works with or without a chain in progress; opening drops the chain.
   final Duration openDuration;
 
@@ -73,7 +73,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     duration: widget.closeDuration,
   )..addStatusListener(_onCloseStatus);
 
-  /// Fills while the button stays on search or settings, then opens it.
+  /// Fills while the button stays on lists or settings, then opens it.
   late final _open = AnimationController(
     vsync: this,
     duration: widget.openDuration,
@@ -135,14 +135,14 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
 
   /// Starts the right timer for [cell]: the hold timer for a dot that can be
   /// registered next or for the previous dot (undo), the open timer for
-  /// search and settings, or the close timer for the last registered dot.
+  /// lists and settings, or the close timer for the last registered dot.
   void _restartTimers(int? cell) {
     _hold.reset();
     _close.reset();
     _open.reset();
     if (cell == null) return;
 
-    if (cell == PadLayout.searchCell || cell == PadLayout.settingsCell) {
+    if (cell == PadLayout.pickListCell || cell == PadLayout.settingsCell) {
       _open.forward();
       return;
     }
@@ -209,8 +209,8 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
 
     if (cell == PadLayout.settingsCell) {
       widget.onResult(const OpenSettings());
-    } else if (cell == PadLayout.searchCell) {
-      widget.onResult(const OpenSearch());
+    } else if (cell == PadLayout.pickListCell) {
+      widget.onResult(const OpenPickList());
     }
   }
 
@@ -262,7 +262,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
                 child: CommandGrid(
                   layout: layout,
                   onSettings: () => widget.onResult(const OpenSettings()),
-                  onSearch: () => widget.onResult(const OpenSearch()),
+                  onPickList: () => widget.onResult(const OpenPickList()),
                   revealed: _revealed,
                   holdProgress: _hold,
                   closeProgress: _close,

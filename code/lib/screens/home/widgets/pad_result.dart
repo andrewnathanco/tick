@@ -3,7 +3,13 @@ sealed class PadResult {
   const PadResult();
 }
 
-/// The search cell was tapped or held.
+/// The lists cell was tapped or held: pick a list to show.
+class OpenPickList extends PadResult {
+  const OpenPickList();
+}
+
+/// Opens search. Nothing on the pad sends it for now: search is waiting
+/// for a new place.
 class OpenSearch extends PadResult {
   const OpenSearch();
 }

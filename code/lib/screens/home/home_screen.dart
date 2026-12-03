@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
-import 'package:tick/models/command.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/lists_repository.dart';
+import 'package:tick/models/command.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
@@ -241,6 +241,8 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (result) {
       case OpenSettings():
         _openSettings();
+      case OpenPickList():
+        _pickList();
       case OpenSearch():
         _openSearch();
       case LockedIn(:final chain):

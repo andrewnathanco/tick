@@ -237,7 +237,7 @@ void main() {
         'ignores the bottom row',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(PadLayout.searchCell)
+          ..register(PadLayout.pickListCell)
           ..register(PadLayout.homeCell)
           ..register(PadLayout.settingsCell),
         expect: () => <ChainState>[],
