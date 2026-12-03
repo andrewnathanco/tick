@@ -14,8 +14,10 @@ class CommandPad extends StatefulWidget {
     required this.onTap,
     required this.onResult,
     this.child,
+    this.nextDots,
+    this.hintBuilder,
     this.holdDuration = const Duration(milliseconds: 10),
-    this.closeDuration = const Duration(milliseconds: 500),
+    this.closeDuration = const Duration(milliseconds: 1000),
     this.openDuration = const Duration(milliseconds: 30),
   });
 
@@ -28,6 +30,14 @@ class CommandPad extends StatefulWidget {
   /// The home screen's content, shown behind the pad and hidden while
   /// dragging.
   final Widget? child;
+
+  /// Which dots continue the chain toward a command, ringed on the grid.
+  /// Called with the chain so far (empty before the first dot).
+  final Set<int> Function(List<int> chain)? nextDots;
+
+  /// Builds a hint shown above the grid once a chain has started, such as
+  /// the commands it could still become.
+  final Widget Function(BuildContext context, List<int> chain)? hintBuilder;
 
   /// How long the button must stay on a dot to register it, or on the
   /// previous dot to undo the last one.
@@ -211,6 +221,44 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     }
   }
 
+  /// The hint strip: in the space above the grid, or over the top row with a
+  /// background when there isn't enough space.
+  Widget _hints(
+    PadLayout layout,
+    Widget Function(BuildContext, List<int>) builder,
+  ) {
+    const minHeight = 48.0;
+    final hasSpace = layout.origin.dy >= minHeight;
+
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: hasSpace ? layout.origin.dy : minHeight,
+      child: IgnorePointer(
+        child: BlocBuilder<ChainCubit, ChainState>(
+          buildWhen: (previous, current) => previous.chain != current.chain,
+          builder: (context, state) {
+            final show = _revealed && state.chain.isNotEmpty;
+            return AnimatedOpacity(
+              opacity: show ? 1 : 0,
+              duration: _fadeDuration,
+              child: Container(
+                color: hasSpace
+                    ? null
+                    : Theme.of(context).colorScheme.surface
+                          .withValues(alpha: 0.9),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.center,
+                child: show ? builder(context, state.chain) : null,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider.value(
@@ -244,8 +292,11 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
                   closeProgress: _close,
                   openProgress: _open,
                   button: _button,
+                  nextDots: widget.nextDots,
                 ),
               ),
+              if (widget.hintBuilder != null)
+                _hints(layout, widget.hintBuilder!),
               Positioned(
                 left: home.dx - GestureFab.size / 2,
                 top: home.dy - GestureFab.size / 2,

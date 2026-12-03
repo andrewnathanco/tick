@@ -19,6 +19,7 @@ class CommandGrid extends StatelessWidget {
     required this.closeProgress,
     required this.openProgress,
     required this.button,
+    this.nextDots,
   });
 
   final PadLayout layout;
@@ -41,6 +42,9 @@ class CommandGrid extends StatelessWidget {
   /// The button's center while dragging, for the chain's trailing line.
   final ValueListenable<Offset> button;
 
+  /// Which dots continue the chain toward a command; they get a ring.
+  final Set<int> Function(List<int> chain)? nextDots;
+
   static const _duration = Duration(milliseconds: 100);
   static const closeIconShrink = 25;
 
@@ -57,6 +61,7 @@ class CommandGrid extends StatelessWidget {
         final registered = state.chain.toSet();
         final lastDot = state.chain.isEmpty ? null : state.chain.last;
         final cubit = context.read<ChainCubit>();
+        final suggested = nextDots?.call(state.chain) ?? const <int>{};
         final visits = <int, int>{};
         for (final cell in state.chain) {
           visits[cell] = (visits[cell] ?? 0) + 1;
@@ -149,6 +154,25 @@ class CommandGrid extends StatelessWidget {
                                 color: colors.primary,
                                 fontWeight: FontWeight.bold,
                               ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+            // rings on the dots that lead toward a command
+            for (final cell in suggested)
+              if (cell >= 0 && cell < PadLayout.dotCount)
+                _cell(
+                  cell,
+                  IgnorePointer(
+                    child: _fade(
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.tertiary, width: 2),
                         ),
                       ),
                     ),

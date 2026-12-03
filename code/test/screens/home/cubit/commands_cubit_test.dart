@@ -35,6 +35,41 @@ void main() {
     });
   });
 
+  group('CommandsCubit hints', () {
+    const short = Command(id: 'short', name: 'Short', chain: [10, 7]);
+    const long = Command(id: 'long', name: 'Long', chain: [10, 7, 4]);
+    const other = Command(id: 'other', name: 'Other', chain: [11, 8]);
+
+    late CommandsCubit cubit;
+    setUp(() => cubit = CommandsCubit(const [long, short, other]));
+    tearDown(() => cubit.close());
+
+    test('an empty chain could become any command', () {
+      expect(cubit.startingWith([]), [long, short, other]);
+      expect(cubit.nextDots([]), {10, 11});
+    });
+
+    test('a shared prefix lists the exact match first', () {
+      expect(cubit.startingWith([10, 7]), [short, long]);
+      expect(cubit.nextDots([10, 7]), {4});
+    });
+
+    test('a partial chain lists every command that continues it', () {
+      expect(cubit.startingWith([10]), [long, short]);
+      expect(cubit.nextDots([10]), {7});
+    });
+
+    test('the end of the longest command has no next dots', () {
+      expect(cubit.startingWith([10, 7, 4]), [long]);
+      expect(cubit.nextDots([10, 7, 4]), isEmpty);
+    });
+
+    test('a chain no command starts with has no hints', () {
+      expect(cubit.startingWith([9]), isEmpty);
+      expect(cubit.nextDots([9]), isEmpty);
+    });
+  });
+
   test('starts with the sample commands by default', () {
     final cubit = CommandsCubit();
     expect(cubit.state, sampleCommands);

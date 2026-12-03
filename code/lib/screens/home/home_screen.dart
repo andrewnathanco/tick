@@ -59,7 +59,11 @@ class _HomeScreenState extends State<HomeScreen> {
       value: _commands,
       child: Scaffold(
         body: SafeArea(
-          child: CommandPad(onTap: () {}, onResult: _onResult),
+          child: CommandPad(
+            onTap: () {},
+            onResult: _onResult,
+            nextDots: _commands.nextDots,
+          ),
         ),
       ),
     );

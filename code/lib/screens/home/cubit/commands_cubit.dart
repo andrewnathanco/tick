@@ -13,6 +13,34 @@ class CommandsCubit extends Cubit<List<Command>> {
     }
     return null;
   }
+
+  /// Commands whose chain starts with [chain], the exact match (if any)
+  /// first, then the rest in their usual order.
+  List<Command> startingWith(List<int> chain) {
+    final exact = <Command>[];
+    final longer = <Command>[];
+    for (final command in state) {
+      if (!_startsWith(command.chain, chain)) continue;
+      (command.chain.length == chain.length ? exact : longer).add(command);
+    }
+    return [...exact, ...longer];
+  }
+
+  /// The dots that continue [chain] toward at least one command.
+  Set<int> nextDots(List<int> chain) => {
+    for (final command in state)
+      if (command.chain.length > chain.length &&
+          _startsWith(command.chain, chain))
+        command.chain[chain.length],
+  };
+
+  static bool _startsWith(List<int> list, List<int> prefix) {
+    if (prefix.length > list.length) return false;
+    for (var i = 0; i < prefix.length; i++) {
+      if (list[i] != prefix[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// Hard-coded until commands are saved per store. Chains assume the 5-row
