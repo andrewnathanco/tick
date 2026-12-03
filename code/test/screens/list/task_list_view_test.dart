@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
+import 'package:tick/screens/list/item_sheet.dart';
 import 'package:tick/screens/list/task_list_view.dart';
+
+import '../../helpers/clock.dart';
 
 void main() {
   late InMemoryVaultRepository vault;
@@ -14,9 +17,10 @@ void main() {
   Future<void> showInbox(
     WidgetTester tester, {
     VoidCallback? onTitleTap,
+    String file = '- [ ] milk\n- [ ] eggs\n',
   }) async {
-    vault = InMemoryVaultRepository({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
-    final inbox = ListCubit(ListsRepository(vault), 'Inbox.md');
+    vault = InMemoryVaultRepository({'Inbox.md': file});
+    final inbox = ListCubit(ListsRepository(vault, now: testNow), 'Inbox.md');
     addTearDown(inbox.close);
     await inbox.load();
 
@@ -44,7 +48,7 @@ void main() {
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [x] milk\n- [ ] eggs\n');
+    expect(vault.files['Inbox.md'], '- [x] milk$updatedStamp\n- [ ] eggs\n');
     expect(find.text('Delete'), findsNothing);
   });
 
@@ -90,7 +94,7 @@ void main() {
     await tester.tap(find.text('Mark as done'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [ ] milk\n- [x] eggs\n');
+    expect(vault.files['Inbox.md'], '- [ ] milk\n- [x] eggs$updatedStamp\n');
     expect(find.text('Mark as done'), findsNothing); // sheet closed
   });
 
@@ -104,7 +108,10 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] ten eggs\n');
+    expect(
+      vault.files['Inbox.md'],
+      '- [ ] milk\n- [ ] ten eggs$updatedStamp\n',
+    );
     expect(find.text('Delete'), findsNothing); // sheet closed
   });
 
@@ -118,5 +125,63 @@ void main() {
     await showInbox(tester, onTitleTap: () => tapped = true);
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
     expect(tapped, isTrue);
+  });
+
+  testWidgets('the item sheet shows when an item was added and updated', (
+    tester,
+  ) async {
+    await showInbox(
+      tester,
+      file:
+          '- [ ] milk [added:: 2025-03-04T14:32] [updated:: 2025-03-05T08:05]\n'
+          '- [ ] eggs\n',
+    );
+    await openItem(tester, 'milk');
+    expect(
+      find.text('Added 4 Mar 2025, 14:32 · Updated 5 Mar 2025, 08:05'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the item sheet leaves out times it does not know', (
+    tester,
+  ) async {
+    await showInbox(tester);
+    await openItem(tester, 'eggs');
+    expect(find.textContaining('Added'), findsNothing);
+    expect(find.textContaining('Updated'), findsNothing);
+  });
+
+  testWidgets('Undo puts a deleted line back exactly, times included', (
+    tester,
+  ) async {
+    const file = '- [ ] milk\n  * [x] eggs [added:: 2025-03-04T14:32]\n';
+    await showInbox(tester, file: file);
+    await openItem(tester, 'eggs');
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(vault.files['Inbox.md'], file);
+  });
+
+  group('formatWhen', () {
+    final now = DateTime(2026, 12, 3, 18);
+
+    test('says today and yesterday', () {
+      expect(formatWhen(DateTime(2026, 12, 3, 9, 5), now: now), 'today, 09:05');
+      expect(
+        formatWhen(DateTime(2026, 12, 2, 23, 59), now: now),
+        'yesterday, 23:59',
+      );
+    });
+
+    test('leaves out the year when it is this year', () {
+      expect(formatWhen(DateTime(2026, 1, 30, 14), now: now), '30 Jan, 14:00');
+      expect(
+        formatWhen(DateTime(2025, 12, 31, 14), now: now),
+        '31 Dec 2025, 14:00',
+      );
+    });
   });
 }

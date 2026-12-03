@@ -18,6 +18,11 @@ void main() {
       'plain list items and other text':
           '- not a task\n1. numbered\n> quote\n- [?] unknown box\n',
       'unicode': '- [ ] café 📅 2026-12-05 #errands\n',
+      'times':
+          '- [ ] milk [added:: 2026-12-03T14:32]\n'
+          '- [x] eggs [added:: 2026-12-01T08:00] [updated:: 2026-12-02T09:10]\n',
+      'times spaced oddly': '- [ ] milk  [added::2026-12-03T14:32 ]  \n',
+      'other fields': '- [ ] milk [due:: 2026-12-05] [added:: soon]\n',
     };
 
     for (final MapEntry(key: name, value: source) in samples.entries) {
@@ -195,6 +200,70 @@ void main() {
 
     test('throws for an item that does not exist', () {
       expect(() => TaskList.empty().editItem(0, 'a'), throwsRangeError);
+    });
+  });
+  group('times', () {
+    final added = DateTime(2026, 12, 1, 8);
+    final updated = DateTime(2026, 12, 2, 9, 10);
+
+    test('reads added and updated, leaving them out of the text', () {
+      final list = TaskList.parse(
+        '- [x] eggs #shop [added:: 2026-12-01T08:00] [updated:: 2026-12-02T09:10]\n',
+      );
+      expect(list.items, [
+        TaskItem('eggs #shop', done: true, added: added, updated: updated),
+      ]);
+    });
+
+    test('leaves fields it does not know, or cannot read, in the text', () {
+      final list = TaskList.parse('- [ ] milk [due:: friday] [added:: soon]\n');
+      expect(list.items, const [
+        TaskItem('milk [due:: friday] [added:: soon]'),
+      ]);
+    });
+
+    test('a new item gets the time it was added', () {
+      expect(
+        TaskList.empty().addItem('milk', now: added).toMarkdown(),
+        '- [ ] milk [added:: 2026-12-01T08:00]\n',
+      );
+    });
+
+    test('an edit keeps added and sets updated', () {
+      final list = TaskList.parse('- [ ] milk [added:: 2026-12-01T08:00]\n');
+      expect(
+        list.editItem(0, 'oat milk', now: updated).toMarkdown(),
+        '- [ ] oat milk [added:: 2026-12-01T08:00] [updated:: 2026-12-02T09:10]\n',
+      );
+    });
+
+    test('a change keeps fields it does not know', () {
+      final list = TaskList.parse('- [ ] milk [due:: friday]\n');
+      expect(
+        list.setDone(0, true, now: updated).toMarkdown(),
+        '- [x] milk [due:: friday] [updated:: 2026-12-02T09:10]\n',
+      );
+    });
+
+    test('checking off sets updated, unless nothing changed', () {
+      final list = TaskList.parse('- [ ] milk\n');
+      expect(
+        list.setDone(0, true, now: updated).toMarkdown(),
+        '- [x] milk [updated:: 2026-12-02T09:10]\n',
+      );
+      expect(list.setDone(0, false, now: updated).toMarkdown(), '- [ ] milk\n');
+    });
+
+    test('lineOf and insertLine put a line back exactly', () {
+      final list = TaskList.parse(
+        '- [ ] a\n  * [X] b [added:: 2026-12-01T08:00]\n',
+      );
+      final line = list.lineOf(1);
+      expect(
+        list.removeItem(1).insertLine(1, line).toMarkdown(),
+        list.toMarkdown(),
+      );
+      expect(() => list.insertLine(0, 'not a task'), throwsArgumentError);
     });
   });
 }

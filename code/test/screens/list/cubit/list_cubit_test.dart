@@ -5,6 +5,8 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 
+import '../../../helpers/clock.dart';
+
 Matcher hasItems(List<TaskItem> items) => isA<ListState>()
     .having((s) => s.list?.items, 'items', items)
     .having((s) => s.error, 'error', isNull);
@@ -14,7 +16,7 @@ void main() {
 
   ListCubit inbox([Map<String, String> files = const {}]) {
     vault = InMemoryVaultRepository(files);
-    return ListCubit(ListsRepository(vault), 'Inbox.md');
+    return ListCubit(ListsRepository(vault, now: testNow), 'Inbox.md');
   }
 
   test('starts loading', () {
@@ -48,9 +50,9 @@ void main() {
     },
     expect: () => [
       hasItems(const []),
-      hasItems(const [TaskItem('milk')]),
+      hasItems([added('milk')]),
     ],
-    verify: (_) => expect(vault.files['Inbox.md'], '- [ ] milk\n'),
+    verify: (_) => expect(vault.files['Inbox.md'], '- [ ] milk$addedStamp\n'),
   );
 
   blocTest<ListCubit, ListState>(
@@ -62,9 +64,9 @@ void main() {
     },
     expect: () => [
       hasItems(const [TaskItem('milk')]),
-      hasItems(const [TaskItem('milk', done: true)]),
+      hasItems([TaskItem('milk', done: true, updated: testTime)]),
     ],
-    verify: (_) => expect(vault.files['Inbox.md'], '- [x] milk\n'),
+    verify: (_) => expect(vault.files['Inbox.md'], '- [x] milk$updatedStamp\n'),
   );
 
   blocTest<ListCubit, ListState>(
@@ -120,7 +122,7 @@ void main() {
     },
     expect: () => [
       hasItems(const [TaskItem('milk')]),
-      hasItems(const [TaskItem('oat milk')]),
+      hasItems([TaskItem('oat milk', updated: testTime)]),
     ],
   );
 
@@ -129,8 +131,8 @@ void main() {
     build: () => inbox({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'}),
     act: (cubit) async {
       await cubit.load();
-      await cubit.remove(0, const TaskItem('milk'));
-      await cubit.restore(0, const TaskItem('milk'));
+      final line = await cubit.remove(0, const TaskItem('milk'));
+      await cubit.restore(0, line!);
     },
     expect: () => [
       hasItems(const [TaskItem('milk'), TaskItem('eggs')]),

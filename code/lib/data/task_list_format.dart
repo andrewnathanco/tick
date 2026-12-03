@@ -1,16 +1,31 @@
-/// One task in a list: `- [ ] Buy milk` or `- [x] Call dentist`.
+/// One task in a list: `- [ ] Buy milk` or `- [x] Call dentist`, with when
+/// Tick added and last changed it, written as Dataview inline fields:
+/// `- [ ] Buy milk [added:: 2026-12-03T14:32] [updated:: 2026-12-04T09:10]`.
 class TaskItem {
-  const TaskItem(this.text, {this.done = false});
+  const TaskItem(this.text, {this.done = false, this.added, this.updated});
 
+  /// The words, without the `[added:: …]` and `[updated:: …]` fields.
   final String text;
   final bool done;
 
-  @override
-  bool operator ==(Object other) =>
-      other is TaskItem && other.text == text && other.done == done;
+  /// When it was added in Tick. Null for items from before this was
+  /// recorded, or written by another app.
+  final DateTime? added;
+
+  /// When it was last edited or ticked in Tick. Null if it hasn't been
+  /// since it was added. Edits made in other apps don't change it.
+  final DateTime? updated;
 
   @override
-  int get hashCode => Object.hash(text, done);
+  bool operator ==(Object other) =>
+      other is TaskItem &&
+      other.text == text &&
+      other.done == done &&
+      other.added == added &&
+      other.updated == updated;
+
+  @override
+  int get hashCode => Object.hash(text, done, added, updated);
 
   @override
   String toString() => 'TaskItem(${done ? 'x' : ' '} $text)';
@@ -70,7 +85,7 @@ class TaskList {
                 prefix: match[1]!,
                 box: match[2]!,
                 gap: match[3]!,
-                text: match[4]!,
+                rest: match[4]!,
               ),
       );
     }
@@ -87,7 +102,7 @@ class TaskList {
 
   List<TaskItem> get items => [
     for (final line in _lines)
-      if (line is _TaskLine) TaskItem(line.text, done: line.done),
+      if (line is _TaskLine) line.item,
   ];
 
   String toMarkdown() {
@@ -96,20 +111,47 @@ class TaskList {
   }
 
   /// Adds an unchecked item after the last task in the file, or at the end
-  /// if there are none yet. Line breaks in [text] become spaces.
-  TaskList addItem(String text) => insertItem(items.length, TaskItem(text));
+  /// if there are none yet, stamped as added [now] (if given). Line breaks
+  /// in [text] become spaces.
+  TaskList addItem(String text, {DateTime? now}) =>
+      insertItem(items.length, TaskItem(text, added: now));
 
-  /// Puts [item] back as item [index]: before the task now at [index], or
-  /// after the last task if [index] is past the end. Used to undo a delete.
-  /// Line breaks in its text become spaces.
-  TaskList insertItem(int index, TaskItem item) {
-    final line = _TaskLine(
+  /// Puts [item] in as item [index]: before the task now at [index], or
+  /// after the last task if [index] is past the end. Line breaks in its text
+  /// become spaces.
+  TaskList insertItem(int index, TaskItem item) => _insert(
+    index,
+    _TaskLine(
       prefix: '- ',
       box: item.done ? 'x' : ' ',
       gap: ' ',
-      text: _clean(item.text),
-    );
+      rest: _TaskLine.compose(_clean(item.text), item.added, item.updated),
+    ),
+  );
 
+  /// Item [index]'s line exactly as written, to put back with [insertLine]
+  /// (e.g. to undo a delete without losing its indent, bullet or fields).
+  String lineOf(int index) => _lines[_lineOfItem(index)].toText();
+
+  /// Puts back a task [line] from [lineOf] as item [index], placed as in
+  /// [insertItem].
+  TaskList insertLine(int index, String line) {
+    final match = _taskPattern.firstMatch(line);
+    if (match == null) {
+      throw ArgumentError.value(line, 'line', 'is not a task line');
+    }
+    return _insert(
+      index,
+      _TaskLine(
+        prefix: match[1]!,
+        box: match[2]!,
+        gap: match[3]!,
+        rest: match[4]!,
+      ),
+    );
+  }
+
+  TaskList _insert(int index, _TaskLine line) {
     final int at;
     if (index >= 0 && index < items.length) {
       at = _lineOfItem(index);
@@ -125,16 +167,27 @@ class TaskList {
     );
   }
 
-  /// Changes item [index]'s text, keeping its bullet, indent and box. Line
-  /// breaks in [text] become spaces.
-  TaskList editItem(int index, String text) =>
-      _replaceItem(index, (line) => line.copyWith(text: _clean(text)));
+  /// Changes item [index]'s text, keeping its bullet, indent, box and when
+  /// it was added, and stamps it updated [now] (if given). Line breaks in
+  /// [text] become spaces.
+  TaskList editItem(int index, String text, {DateTime? now}) =>
+      _replaceItem(index, (line) {
+        final item = line.item;
+        return line.withRest(
+          _TaskLine.compose(_clean(text), item.added, now ?? item.updated),
+        );
+      });
 
-  /// Checks or unchecks item [index].
-  TaskList setDone(int index, bool done) => _replaceItem(index, (line) {
-    if (line.done == done) return line;
-    return line.copyWith(box: done ? 'x' : ' ');
-  });
+  /// Checks or unchecks item [index], and stamps it updated [now] (if
+  /// given). An item already that way is left exactly as it was.
+  TaskList setDone(int index, bool done, {DateTime? now}) =>
+      _replaceItem(index, (line) {
+        if (line.done == done) return line;
+        final checked = line.copyWith(box: done ? 'x' : ' ');
+        if (now == null) return checked;
+        final item = line.item;
+        return checked.withRest(_TaskLine.compose(item.text, item.added, now));
+      });
 
   /// Removes item [index], leaving every other line as it was.
   TaskList removeItem(int index) {
@@ -188,7 +241,7 @@ class _TaskLine extends _Line {
     required this.prefix,
     required this.box,
     required this.gap,
-    required this.text,
+    required this.rest,
   });
 
   /// Indent and bullet, e.g. `- ` or `  * `.
@@ -199,17 +252,62 @@ class _TaskLine extends _Line {
 
   /// The space after `]`, or empty.
   final String gap;
-  final String text;
+
+  /// Everything after the box: the text, with any fields, as written.
+  final String rest;
 
   bool get done => box != ' ';
 
-  _TaskLine copyWith({String? box, String? text}) => _TaskLine(
+  /// `[added:: 2026-12-03T14:32]` or `[updated:: …]`, anywhere in the line.
+  static final _field = RegExp(r'\s*\[(added|updated)::\s*([^\]]*?)\s*\]');
+
+  /// The item, with Tick's fields taken out of its text. A field whose
+  /// value isn't a date is left in the text, as it isn't one of Tick's.
+  TaskItem get item {
+    DateTime? added;
+    DateTime? updated;
+    var found = false;
+    final text = rest.replaceAllMapped(_field, (match) {
+      final at = DateTime.tryParse(match[2]!);
+      if (at == null) return match[0]!;
+      found = true;
+      match[1] == 'added' ? added = at : updated = at;
+      return '';
+    });
+    return TaskItem(
+      found ? text.trimRight() : text,
+      done: done,
+      added: added,
+      updated: updated,
+    );
+  }
+
+  /// [text] followed by Tick's fields, for those that are set.
+  static String compose(String text, DateTime? added, DateTime? updated) => [
+    text,
+    if (added != null) '[added:: ${_stamp(added)}]',
+    if (updated != null) '[updated:: ${_stamp(updated)}]',
+  ].join(' ');
+
+  /// Local time to the minute, e.g. `2026-12-03T14:32`.
+  static String _stamp(DateTime time) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final t = time.toLocal();
+    return '${t.year.toString().padLeft(4, '0')}-${two(t.month)}-${two(t.day)}'
+        'T${two(t.hour)}:${two(t.minute)}';
+  }
+
+  _TaskLine copyWith({String? box}) =>
+      _TaskLine(prefix: prefix, box: box ?? this.box, gap: gap, rest: rest);
+
+  _TaskLine withRest(String rest) => _TaskLine(
     prefix: prefix,
-    box: box ?? this.box,
-    gap: gap,
-    text: text ?? this.text,
+    box: box,
+    // a line written as `- [ ]text` gets its space when it changes
+    gap: gap.isEmpty && rest.isNotEmpty ? ' ' : gap,
+    rest: rest,
   );
 
   @override
-  String toText() => '$prefix[$box]$gap$text';
+  String toText() => '$prefix[$box]$gap$rest';
 }

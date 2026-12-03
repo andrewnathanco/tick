@@ -49,15 +49,24 @@ class ListCubit extends Cubit<ListState> {
   Future<bool> setDone(int index, TaskItem item, bool done) =>
       _change(() => _lists.setDone(path, index, item, done));
 
-  Future<bool> remove(int index, TaskItem item) =>
-      _change(() => _lists.removeItem(path, index, item));
+  /// Removes [item], returning its line as written (for [restore]), or
+  /// null if it couldn't be removed.
+  Future<String?> remove(int index, TaskItem item) async {
+    String? line;
+    final removed = await _change(() async {
+      final result = await _lists.removeItem(path, index, item);
+      line = result.line;
+      return result.list;
+    });
+    return removed ? line : null;
+  }
 
   Future<bool> edit(int index, TaskItem item, String text) =>
       _change(() => _lists.editItem(path, index, item, text));
 
-  /// Puts back an item that was removed from [index], to undo [remove].
-  Future<bool> restore(int index, TaskItem item) =>
-      _change(() => _lists.insertItem(path, index, item));
+  /// Puts back the [line] [remove] returned, where it was, to undo it.
+  Future<bool> restore(int index, String line) =>
+      _change(() => _lists.insertLine(path, index, line));
 
   Future<bool> _change(Future<TaskList> Function() change) async {
     try {

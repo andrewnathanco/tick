@@ -20,9 +20,12 @@ class ListItemChanged implements Exception {
 /// The vault's lists: the Inbox, where quick capture goes, and named lists
 /// in the `Lists` folder. Each is a markdown file of tasks.
 class ListsRepository {
-  ListsRepository(this._vault);
+  /// [now] gives the time items are stamped with; tests pass a fixed one.
+  ListsRepository(this._vault, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final VaultRepository _vault;
+  final DateTime Function() _now;
 
   static const inboxPath = ListRef.inboxPath;
   static const listsFolder = 'Lists';
@@ -72,7 +75,7 @@ class ListsRepository {
     if (text.trim().isEmpty) {
       throw ArgumentError.value(text, 'text', 'must not be empty');
     }
-    return _update(path, (list) => list.addItem(text));
+    return _update(path, (list) => list.addItem(text, now: _now()));
   }
 
   /// Adds each of [texts] to the bottom of the list at [path], in order, in
@@ -82,10 +85,10 @@ class ListsRepository {
     if (texts.isEmpty || texts.any((text) => text.trim().isEmpty)) {
       throw ArgumentError.value(texts, 'texts', 'must all have text');
     }
-    return _update(
-      path,
-      (list) => texts.fold(list, (list, text) => list.addItem(text)),
-    );
+    return _update(path, (list) {
+      final now = _now();
+      return texts.fold(list, (list, text) => list.addItem(text, now: now));
+    });
   }
 
   /// Checks or unchecks [item], which the caller saw at [index].
@@ -96,13 +99,34 @@ class ListsRepository {
   Future<TaskList> setDone(String path, int index, TaskItem item, bool done) =>
       _update(
         path,
-        (list) => list.setDone(_find(path, list, index, item), done),
+        (list) =>
+            list.setDone(_find(path, list, index, item), done, now: _now()),
       );
 
   /// Removes [item], which the caller saw at [index]. Found the same way as
   /// in [setDone].
-  Future<TaskList> removeItem(String path, int index, TaskItem item) =>
-      _update(path, (list) => list.removeItem(_find(path, list, index, item)));
+  ///
+  /// Returns the updated list and the line removed, exactly as written, for
+  /// [insertLine] to put back.
+  Future<({TaskList list, String line})> removeItem(
+    String path,
+    int index,
+    TaskItem item,
+  ) async {
+    late String line;
+    final list = await _update(path, (list) {
+      final at = _find(path, list, index, item);
+      line = list.lineOf(at);
+      return list.removeItem(at);
+    });
+    return (list: list, line: line);
+  }
+
+  /// Puts back a [line] that [removeItem] took out, as item [index] (or at
+  /// the bottom, if the list is now shorter), exactly as it was written:
+  /// indent, bullet and fields included. Used to undo a delete.
+  Future<TaskList> insertLine(String path, int index, String line) =>
+      _update(path, (list) => list.insertLine(index, line));
 
   /// Changes [item]'s text, which the caller saw at [index]. Found the same
   /// way as in [setDone]. Throws [ArgumentError] if [text] is empty.
@@ -117,7 +141,8 @@ class ListsRepository {
     }
     return _update(
       path,
-      (list) => list.editItem(_find(path, list, index, item), text),
+      (list) =>
+          list.editItem(_find(path, list, index, item), text, now: _now()),
     );
   }
 

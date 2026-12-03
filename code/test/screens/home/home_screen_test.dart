@@ -16,6 +16,8 @@ import 'package:tick/screens/home/widgets/pad_layout.dart';
 
 import '../../helpers/fake_device_settings.dart';
 
+import '../../helpers/clock.dart';
+
 void main() {
   late InMemoryVaultRepository vault;
   late DeviceSettingsCubit device;
@@ -46,7 +48,7 @@ void main() {
 
     await tester.pumpWidget(
       RepositoryProvider.value(
-        value: ListsRepository(vault),
+        value: ListsRepository(vault, now: testNow),
         child: MultiBlocProvider(
           providers: [
             BlocProvider.value(value: settings),
@@ -103,7 +105,10 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
 
-    expect(vault.files['Lists/Groceries.md'], '- [ ] eggs\n- [ ] bread\n');
+    expect(
+      vault.files['Lists/Groceries.md'],
+      '- [ ] eggs\n- [ ] bread$addedStamp\n',
+    );
     await tester.tapAt(const Offset(10, 10)); // close the sheet
     await tester.pumpAndSettle();
     expect(find.text('Inbox'), findsOneWidget); // still on the Inbox

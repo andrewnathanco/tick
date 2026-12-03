@@ -69,7 +69,8 @@ Future<void> openItemDetails(
       await Clipboard.setData(ClipboardData(text: item.text));
       showMessage('Copied');
     case ItemAction.delete:
-      if (!await list.remove(index, item)) {
+      final line = await list.remove(index, item);
+      if (line == null) {
         showMessage('Couldn\'t delete "${item.text}"');
         return;
       }
@@ -78,7 +79,7 @@ Future<void> openItemDetails(
         'Deleted "${item.text}"',
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => list.restore(index, item),
+          onPressed: () => list.restore(index, line),
         ),
       );
     case null:
@@ -104,6 +105,16 @@ class ItemDetails extends StatefulWidget {
 }
 
 class _ItemDetailsState extends State<ItemDetails> {
+  /// "Added 3 Dec, 14:32 · Updated today, 09:10", or null if neither is
+  /// known (an item from before these were kept, or from another app).
+  String? _history(TaskItem item) {
+    final parts = [
+      if (item.added case final added?) 'Added ${formatWhen(added)}',
+      if (item.updated case final updated?) 'Updated ${formatWhen(updated)}',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
   late final _text = TextEditingController(text: widget.item.text);
   bool _saving = false;
   bool _failed = false;
@@ -177,6 +188,13 @@ class _ItemDetailsState extends State<ItemDetails> {
                 : theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        if (_history(item) case final history?)
+          Text(
+            history,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         // Save only shows once the text has changed
         ListenableBuilder(
           listenable: _text,
@@ -219,4 +237,31 @@ class _ItemDetailsState extends State<ItemDetails> {
       ],
     );
   }
+}
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// A time as people say it: "today, 14:32", "yesterday, 09:10",
+/// "3 Dec, 14:32", or "3 Dec 2025, 14:32" for another year. [now] is for
+/// tests.
+String formatWhen(DateTime time, {DateTime? now}) {
+  final t = time.toLocal();
+  final today = now ?? DateTime.now();
+  final clock =
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  final day = DateTime(t.year, t.month, t.day);
+  final daysAgo = DateTime(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(day).inDays;
+  if (daysAgo == 0) return 'today, $clock';
+  if (daysAgo == 1) return 'yesterday, $clock';
+  final date = t.year == today.year
+      ? '${t.day} ${_months[t.month - 1]}'
+      : '${t.day} ${_months[t.month - 1]} ${t.year}';
+  return '$date, $clock';
 }

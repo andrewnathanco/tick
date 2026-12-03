@@ -5,6 +5,8 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 
+import '../../helpers/clock.dart';
+
 void main() {
   late InMemoryVaultRepository vault;
   late ListCubit inbox;
@@ -13,7 +15,7 @@ void main() {
   // test's simulated clock
   Future<void> openSheet(WidgetTester tester) async {
     vault = InMemoryVaultRepository({'Inbox.md': '- [ ] milk\n'});
-    inbox = ListCubit(ListsRepository(vault), 'Inbox.md');
+    inbox = ListCubit(ListsRepository(vault, now: testNow), 'Inbox.md');
     addTearDown(inbox.close);
     await inbox.load();
 
@@ -45,7 +47,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
+    expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs$addedStamp\n');
     expect(find.text('Added: eggs'), findsOneWidget);
   });
 
@@ -66,7 +68,10 @@ void main() {
     await tester.pump(); // let the Add button enable
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
-    expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n- [ ] bread\n');
+    expect(
+      vault.files['Inbox.md'],
+      '- [ ] milk\n- [ ] eggs$addedStamp\n- [ ] bread$addedStamp\n',
+    );
   });
 
   testWidgets('adds each pasted line as its own item', (tester) async {
@@ -78,7 +83,8 @@ void main() {
 
     expect(
       vault.files['Inbox.md'],
-      '- [ ] milk\n- [ ] eggs\n- [ ] bread\n- [ ] jam\n',
+      '- [ ] milk\n- [ ] eggs$addedStamp\n- [ ] bread$addedStamp\n'
+      '- [ ] jam$addedStamp\n',
     );
     expect(find.text('Added 3 items'), findsOneWidget);
   });
