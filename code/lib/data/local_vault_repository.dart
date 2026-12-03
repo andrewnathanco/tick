@@ -60,4 +60,10 @@ class LocalVaultRepository implements VaultRepository {
     final file = _file(path);
     if (await file.exists()) await file.delete();
   }
+
+  @override
+  Future<DateTime?> modified(String path) async {
+    final stat = await _file(path).stat();
+    return stat.type == FileSystemEntityType.notFound ? null : stat.modified;
+  }
 }

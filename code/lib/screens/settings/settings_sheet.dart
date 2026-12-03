@@ -290,17 +290,31 @@ class AppSettings extends StatelessWidget {
             ),
           ],
         ),
-        SettingsSection(
-          title: 'Danger zone',
-          children: [
-            SettingsTile(
-              icon: Icons.delete_forever_outlined,
-              label: 'Delete vault',
-              destructive: true,
-              onTap: () => _deleteVault(context),
-            ),
-          ],
-        ),
+        // a linked folder is only taken off Tick's list: its files are
+        // someone else's (Obsidian's, say), so Tick never deletes them
+        if (context.select((AppCubit app) => app.state.vault?.isLinked) ??
+            false)
+          SettingsSection(
+            children: [
+              SettingsTile(
+                icon: Icons.link_off,
+                label: 'Remove from Tick',
+                onTap: () => _unlinkVault(context),
+              ),
+            ],
+          )
+        else
+          SettingsSection(
+            title: 'Danger zone',
+            children: [
+              SettingsTile(
+                icon: Icons.delete_forever_outlined,
+                label: 'Delete vault',
+                destructive: true,
+                onTap: () => _deleteVault(context),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -313,6 +327,34 @@ class AppSettings extends StatelessWidget {
     if (!await settings.setDefaultList(picked)) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Couldn\'t save the default list')),
+      );
+    }
+  }
+
+  /// Takes the linked vault off Tick's list. Its folder stays untouched.
+  Future<void> _unlinkVault(BuildContext context) async {
+    final app = context.read<AppCubit>();
+    final vaults = context.read<VaultsRepository>();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final vault = app.state.vault;
+    if (vault == null) return;
+
+    navigator.pop(); // close settings
+    try {
+      // before leaving, so the vault picker no longer lists it
+      await vaults.delete(vault);
+      app.clearVault();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Removed "${vault.name}". Its files are still in the folder.',
+          ),
+        ),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Couldn\'t remove "${vault.name}": $error')),
       );
     }
   }

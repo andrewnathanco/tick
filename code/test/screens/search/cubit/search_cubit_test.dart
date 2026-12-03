@@ -53,4 +53,14 @@ void main() {
     addTearDown(unloaded.close);
     expect(unloaded.search('milk').items, isEmpty);
   });
+
+  test('closing before the lists load is fine', () async {
+    final closing = SearchCubit(
+      ListsRepository(InMemoryVaultRepository({'Inbox.md': '- [ ] a\n'})),
+    );
+    final loading = closing.load();
+    await closing.close();
+    await loading; // no "emit after close" error
+    expect(closing.state, isNull);
+  });
 }

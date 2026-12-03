@@ -2,8 +2,9 @@
 ///
 /// Paths are relative to the vault's folder and use `/`, e.g. `Inbox.md` or
 /// `Lists/Groceries.md`. Implementations: [LocalVaultRepository] for a folder
-/// on the device, [InMemoryVaultRepository] for tests. iCloud and Android
-/// folder access will be further implementations.
+/// in the app's own folder, `FolderVaultRepository` for a folder elsewhere
+/// (such as an Obsidian vault in iCloud Drive), [InMemoryVaultRepository]
+/// for tests.
 abstract interface class VaultRepository {
   /// Paths of the files directly in [folder] (not in subfolders), sorted.
   /// Hidden files (names starting with `.`) are left out. An empty list if
@@ -21,6 +22,10 @@ abstract interface class VaultRepository {
 
   /// Deletes [path]. Does nothing if it doesn't exist.
   Future<void> delete(String path);
+
+  /// When [path] last changed, or null if there's no file. Used to notice
+  /// changes made outside Tick.
+  Future<DateTime?> modified(String path);
 }
 
 class VaultFileNotFound implements Exception {

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:tick/models/pad_feel.dart';
+import 'package:tick/models/vault.dart';
 
 /// Settings for this device, whichever vault is open (such as how the pad
 /// feels, which depends on the hand and the screen). Kept in a JSON file in
@@ -10,7 +11,10 @@ import 'package:tick/models/pad_feel.dart';
 /// ```json
 /// {
 ///   "pad": {"holdMs": 10, "lockInMs": 1000, "openMs": 30},
-///   "lastVault": "Personal"
+///   "lastVault": "Personal",
+///   "linkedVaults": [
+///     {"id": "linked:3f9c…", "name": "Notes", "bookmark": "…"}
+///   ]
 /// }
 /// ```
 class DeviceSettingsRepository {
@@ -18,8 +22,9 @@ class DeviceSettingsRepository {
 
   final File _file;
 
-  /// Saves waiting their turn, so two at once can't lose either's change.
-  Future<void> _saving = Future.value();
+  /// The last save, so the next waits its turn and two at once can't lose
+  /// either's change. Null until the first.
+  Future<void>? _saving;
 
   /// The saved pad feel. Anything missing, out of range or unreadable falls
   /// back to the default.
@@ -60,14 +65,44 @@ class DeviceSettingsRepository {
   Future<void> writeLastVault(String id) =>
       _update((json) => json['lastVault'] = id);
 
+  /// The folders elsewhere opened as vaults on this device, in the order
+  /// they were added. Broken entries are left out.
+  Future<List<Vault>> readLinkedVaults() async {
+    final entries = (await _readJson())['linkedVaults'];
+    if (entries is! List) return const [];
+    return [
+      for (final entry in entries)
+        if (entry case {
+          'id': final String id,
+          'name': final String name,
+          'bookmark': final String bookmark,
+        })
+          Vault(id: id, name: name, bookmark: bookmark),
+    ];
+  }
+
+  Future<void> writeLinkedVaults(List<Vault> vaults) => _update(
+    (json) => json['linkedVaults'] = [
+      for (final vault in vaults)
+        if (vault.bookmark case final bookmark?)
+          {'id': vault.id, 'name': vault.name, 'bookmark': bookmark},
+    ],
+  );
+
   /// Reads the file, applies [change], and saves it whole, after any save
   /// already under way.
   Future<void> _update(void Function(Map<String, Object?> json) change) {
-    final saved = _saving.catchError((_) {}).then((_) async {
+    Future<void> save() async {
       final json = await _readJson();
       change(json);
       await _write(json);
-    });
+    }
+
+    final previous = _saving;
+    // after the last save, whether or not it worked
+    final saved = previous == null
+        ? save()
+        : previous.then((_) => save(), onError: (Object _) => save());
     _saving = saved;
     return saved;
   }

@@ -10,6 +10,9 @@ class InMemoryVaultRepository implements VaultRepository {
 
   final Map<String, String> _files;
 
+  /// A change count per file, standing in for modified times.
+  final _changes = <String, int>{};
+
   /// A copy of every file, by path.
   Map<String, String> get files => Map.of(_files);
 
@@ -36,12 +39,23 @@ class InMemoryVaultRepository implements VaultRepository {
 
   @override
   Future<void> write(String path, String contents) async {
-    _files[normalizeVaultPath(path)] = contents;
+    final key = normalizeVaultPath(path);
+    _files[key] = contents;
+    _changes[key] = (_changes[key] ?? 0) + 1;
   }
 
   @override
   Future<void> delete(String path) async {
-    _files.remove(normalizeVaultPath(path));
+    final key = normalizeVaultPath(path);
+    _files.remove(key);
+    _changes[key] = (_changes[key] ?? 0) + 1;
+  }
+
+  @override
+  Future<DateTime?> modified(String path) async {
+    final key = normalizeVaultPath(path);
+    if (!_files.containsKey(key)) return null;
+    return DateTime.fromMillisecondsSinceEpoch(_changes[key] ?? 0);
   }
 
   static bool _isDirectlyIn(String path, String folder) {

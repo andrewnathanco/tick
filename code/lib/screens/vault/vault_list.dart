@@ -15,8 +15,13 @@ class VaultList extends StatelessWidget {
         final vault = vaults[index];
         return ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.folder_outlined),
+          leading: Icon(
+            vault.isLinked
+                ? Icons.folder_shared_outlined
+                : Icons.folder_outlined,
+          ),
           title: Text(vault.name),
+          subtitle: vault.isLinked ? const Text('Linked folder') : null,
           trailing: const Icon(Icons.chevron_right),
           onTap: () => onSelected(vault),
         );

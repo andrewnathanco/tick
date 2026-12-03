@@ -18,16 +18,19 @@ class SearchCubit extends Cubit<List<(ListRef, TaskList)>?> {
 
   final ListsRepository _lists;
 
+  /// Reads every list. Search can be closed before that finishes: then it
+  /// stops, and nothing is shown.
   Future<void> load() async {
     final all = <(ListRef, TaskList)>[];
     for (final list in await _lists.lists()) {
+      if (isClosed) return;
       try {
         all.add((list, await _lists.read(list.path)));
       } catch (_) {
         // an unreadable list just doesn't show up in results
       }
     }
-    emit(all);
+    if (!isClosed) emit(all);
   }
 
   /// Lists and items containing [query], ignoring case. Nothing for an empty

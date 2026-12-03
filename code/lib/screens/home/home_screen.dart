@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
@@ -18,7 +20,12 @@ import 'package:tick/screens/search/search_sheet.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
-  const new({super.key});
+  const new({super.key, this.checkEvery = const Duration(seconds: 2)});
+
+  /// How often to look for changes made to the showing list outside Tick
+  /// (in Obsidian, or synced from another device), while Tick is in the
+  /// foreground.
+  final Duration checkEvery;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -45,10 +52,60 @@ class _HomeScreenState extends State<HomeScreen> {
   /// another device) while the app was away.
   late final AppLifecycleListener _lifecycle;
 
+  /// Looks for outside changes every [HomeScreen.checkEvery], while Tick
+  /// is in the foreground.
+  Timer? _checking;
+
+  /// The showing list's file's modified time when last checked, and which
+  /// list that was for.
+  ({String path, DateTime? modified})? _seen;
+
+  /// Whether a check is under way, so slow ones (iCloud) don't pile up.
+  bool _busyChecking = false;
+
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _reload);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _reload();
+        _startChecking();
+      },
+      onHide: _stopChecking,
+    );
+    _startChecking();
+  }
+
+  void _startChecking() {
+    _checking?.cancel();
+    _checking = Timer.periodic(widget.checkEvery, (_) => _check());
+  }
+
+  void _stopChecking() {
+    _checking?.cancel();
+    _checking = null;
+  }
+
+  /// Reloads the list if its file changed since the last check. (Tick's own
+  /// saves count too; reloading after them changes nothing.)
+  Future<void> _check() async {
+    if (_busyChecking) return;
+    _busyChecking = true;
+    try {
+      final path = _current.path;
+      final modified = await context.read<ListsRepository>().modified(path);
+      if (!mounted || path != _current.path) return;
+      final seen = _seen;
+      _seen = (path: path, modified: modified);
+      // the first look at a list only notes the time
+      if (seen != null && seen.path == path && seen.modified != modified) {
+        await _reload();
+      }
+    } catch (_) {
+      // can't tell (say, the folder is unavailable): try again next time
+    } finally {
+      _busyChecking = false;
+    }
   }
 
   /// Shows the list as it is now, or, if it was deleted outside Tick, moves
@@ -167,6 +224,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _stopChecking();
     _lifecycle.dispose();
     _list.close();
     super.dispose();

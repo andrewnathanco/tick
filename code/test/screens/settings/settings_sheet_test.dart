@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/app/app_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/components/sized_tab_view.dart';
 import 'package:tick/data/commands_repository.dart';
@@ -8,6 +9,7 @@ import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/models/command.dart';
+import 'package:tick/models/vault.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
@@ -26,6 +28,7 @@ void main() {
     ListRef list, {
     ListRef defaultList = ListRef.inbox,
     List<CommandAction> actions = const [],
+    Vault open = const Vault(id: 'Personal', name: 'Personal'),
   }) async {
     vault = InMemoryVaultRepository({
       'Inbox.md': '',
@@ -60,6 +63,7 @@ void main() {
           providers: [
             BlocProvider.value(value: settings),
             BlocProvider.value(value: commands),
+            BlocProvider(create: (_) => AppCubit(vault: open)),
           ],
           child: MaterialApp(
             home: Builder(
@@ -250,6 +254,28 @@ void main() {
   });
 
   group('app tab', () {
+    testWidgets('a linked vault is removed, never deleted', (tester) async {
+      await openSettings(
+        tester,
+        groceries,
+        open: const Vault(id: 'linked:1', name: 'Notes', bookmark: 'b'),
+      );
+      await tester.tap(find.text('App'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Remove from Tick'), findsOneWidget);
+      expect(find.text('Delete vault'), findsNothing);
+    });
+
+    testWidgets('a vault in Tick can be deleted', (tester) async {
+      await openSettings(tester, groceries);
+      await tester.tap(find.text('App'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete vault'), findsOneWidget);
+      expect(find.text('Remove from Tick'), findsNothing);
+    });
+
     testWidgets('swiping left shows it', (tester) async {
       await openSettings(tester, groceries);
       await tester.fling(

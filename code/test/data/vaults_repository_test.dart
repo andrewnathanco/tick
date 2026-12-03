@@ -1,8 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tick/data/device_settings_repository.dart';
+import 'package:tick/data/folder_access.dart';
 import 'package:tick/data/vaults_repository.dart';
 import 'package:tick/models/vault.dart';
+
+import '../helpers/fake_folder_access.dart';
 
 void main() {
   late Directory temp;
@@ -113,6 +117,99 @@ void main() {
     test('asks when there are several and none is remembered', () {
       expect(pickStartVault([personal, work], null), isNull);
       expect(pickStartVault([personal, work], 'Deleted'), isNull);
+    });
+  });
+
+  group('linked vaults', () {
+    late FakeFolderAccess folders;
+    late DeviceSettingsRepository device;
+
+    setUp(() {
+      folders = FakeFolderAccess();
+      device = DeviceSettingsRepository(File('${temp.path}/settings.json'));
+      vaults = VaultsRepository(
+        Directory('${temp.path}/Vaults'),
+        folders: folders,
+        device: device,
+      );
+    });
+
+    test('can\'t link without folder access', () async {
+      final plain = VaultsRepository(Directory('${temp.path}/Vaults'));
+      expect(plain.canLink, isFalse);
+      await expectLater(plain.link(), throwsStateError);
+    });
+
+    test('links a picked folder, listed with the others by name', () async {
+      await vaults.create('Personal');
+      folders.nextPick = (name: 'Notes', bookmark: 'b');
+
+      final notes = (await vaults.link())!;
+
+      expect(notes.isLinked, isTrue);
+      expect(notes.id, startsWith(Vault.linkedPrefix));
+      expect((await vaults.list()).map((v) => v.name), ['Notes', 'Personal']);
+      expect(await device.readLinkedVaults(), [
+        isA<Vault>().having((v) => v.bookmark, 'bookmark', 'b'),
+      ]);
+    });
+
+    test('adds nothing when the picker is cancelled', () async {
+      expect(await vaults.link(), isNull);
+      expect(await vaults.list(), isEmpty);
+    });
+
+    test('reads and writes the linked folder', () async {
+      folders.nextPick = (name: 'Notes', bookmark: 'b');
+      final notes = (await vaults.link())!;
+
+      await vaults.filesOf(notes).write('Inbox.md', '- [ ] milk\n');
+
+      expect(folders.folders['b']!.files, {'Inbox.md': '- [ ] milk\n'});
+      expect(Directory('${temp.path}/Vaults').existsSync(), isFalse);
+    });
+
+    test('removing only forgets the folder, keeping its files', () async {
+      folders.nextPick = (name: 'Notes', bookmark: 'b');
+      final notes = (await vaults.link())!;
+      await vaults.filesOf(notes).write('Inbox.md', 'x');
+
+      await vaults.delete(notes);
+
+      expect(await vaults.list(), isEmpty);
+      expect(folders.folders['b']!.files, {'Inbox.md': 'x'});
+      expect(folders.opened, isEmpty); // let go of
+    });
+
+    test('saves a fresh bookmark when iOS gives one', () async {
+      folders.nextPick = (name: 'Notes', bookmark: 'old');
+      final notes = (await vaults.link())!;
+      folders.fresh['old'] = 'new';
+
+      await vaults.filesOf(notes).list();
+
+      expect((await device.readLinkedVaults()).single.bookmark, 'new');
+    });
+
+    test('tells whether a linked folder can be reached', () async {
+      folders.nextPick = (name: 'Notes', bookmark: 'b');
+      final notes = (await vaults.link())!;
+      expect(await vaults.isAvailable(notes), isTrue);
+
+      final gone = Vault(id: 'linked:x', name: 'Gone', bookmark: 'gone');
+      folders.unavailable.add('gone');
+      expect(await vaults.isAvailable(gone), isFalse);
+      await expectLater(
+        vaults.filesOf(gone).read('Inbox.md'),
+        throwsA(isA<FolderUnavailable>()),
+      );
+    });
+
+    test('a vault in Tick is available while its folder exists', () async {
+      final personal = await vaults.create('Personal');
+      expect(await vaults.isAvailable(personal), isTrue);
+      await vaults.delete(personal);
+      expect(await vaults.isAvailable(personal), isFalse);
     });
   });
 }

@@ -56,6 +56,10 @@ class ListsRepository {
   Future<bool> hasList(String path) async =>
       path == inboxPath || await _vault.exists(path);
 
+  /// When the list's file last changed, or null if there's no file. Doesn't
+  /// wait for queued changes: it's for noticing edits made outside Tick.
+  Future<DateTime?> modified(String path) => _vault.modified(path);
+
   /// The list at [path], or an empty list if its file doesn't exist yet.
   ///
   /// Waits for changes already queued, so it never shows a list from just

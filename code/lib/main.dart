@@ -8,6 +8,7 @@ import 'package:tick/app/app.dart';
 import 'package:tick/app/app_cubit.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/data/device_settings_repository.dart';
+import 'package:tick/data/folder_access.dart';
 import 'package:tick/data/vaults_repository.dart';
 
 /// The vault created on first launch.
@@ -26,13 +27,20 @@ Future<void> main() async {
   await device.load();
 
   final documents = await getApplicationDocumentsDirectory();
-  final vaults = VaultsRepository(Directory('${documents.path}/Vaults'));
+  final vaults = VaultsRepository(
+    Directory('${documents.path}/Vaults'),
+    // folders elsewhere (such as an Obsidian vault) can be opened on iOS
+    folders: Platform.isIOS ? const ChannelFolderAccess() : null,
+    device: deviceSettings,
+  );
 
   // first launch: create a vault. After that, open the vault used last
   // time, or the only one; with several and none remembered, ask.
   var all = await vaults.list();
   if (all.isEmpty) all = [await vaults.create(_defaultVaultName)];
-  final initial = pickStartVault(all, await _lastVault(deviceSettings));
+  var initial = pickStartVault(all, await _lastVault(deviceSettings));
+  // a linked folder may have moved or lost access: ask instead
+  if (initial != null && !await vaults.isAvailable(initial)) initial = null;
 
   runApp(
     RepositoryProvider.value(

@@ -210,6 +210,55 @@ void main() {
     });
   });
 
+  group('while open', () {
+    testWidgets('shows changes made to the list outside Tick', (tester) async {
+      await showHome(tester, null);
+      // the first check notes the file's time
+      await tester.pump(const Duration(seconds: 2));
+
+      await vault.write('Inbox.md', '- [ ] milk\n- [ ] eggs\n');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.text('eggs'), findsOneWidget);
+    });
+
+    testWidgets('moves to the Inbox if the list is deleted outside Tick', (
+      tester,
+    ) async {
+      await showHome(tester, const OpenListAction('Lists/Groceries.md'));
+      await runCommand(tester); // now on Groceries
+      await tester.pump(const Duration(seconds: 2));
+
+      await vault.delete('Lists/Groceries.md');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.text('"Groceries" was deleted'), findsOneWidget);
+    });
+
+    testWidgets('stops checking in the background', (tester) async {
+      await showHome(tester, null);
+      await tester.pump(const Duration(seconds: 2));
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+
+      await vault.write('Inbox.md', '- [ ] milk\n- [ ] eggs\n');
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      expect(find.text('eggs'), findsNothing); // until it comes back
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('eggs'), findsOneWidget);
+    });
+  });
+
   testWidgets('tapping an item found by search opens its details', (
     tester,
   ) async {

@@ -21,6 +21,7 @@
         - [] a todo
         - * bullet point
         - / command?
+    - better UI for the task history (if we even want full task history)
 - import
     - we'll want to be able to 
 - list settings

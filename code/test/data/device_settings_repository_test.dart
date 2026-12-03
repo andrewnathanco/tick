@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tick/data/device_settings_repository.dart';
 import 'package:tick/models/pad_feel.dart';
+import 'package:tick/models/vault.dart';
 
 void main() {
   late Directory folder;
@@ -79,6 +80,28 @@ void main() {
 
       expect(await settings.readLastVault(), 'Work');
       expect(await settings.readPadFeel(), feel);
+    });
+  });
+
+  group('linked vaults', () {
+    test('saves and reads back, skipping broken entries', () async {
+      await settings.writeLastVault('linked:1');
+      await settings.writeLinkedVaults(const [
+        Vault(id: 'linked:1', name: 'Notes', bookmark: 'b1'),
+        Vault(id: 'Personal', name: 'Personal'), // not linked: not saved
+      ]);
+
+      final linked = await settings.readLinkedVaults();
+      expect(linked.map((v) => (v.id, v.name, v.bookmark)), [
+        ('linked:1', 'Notes', 'b1'),
+      ]);
+      expect(await settings.readLastVault(), 'linked:1'); // kept
+
+      await file.writeAsString(
+        '{"linkedVaults": [{"id": "linked:2"}, 4, '
+        '{"id": "linked:3", "name": "Work", "bookmark": "b3"}]}',
+      );
+      expect((await settings.readLinkedVaults()).map((v) => v.name), ['Work']);
     });
   });
 }

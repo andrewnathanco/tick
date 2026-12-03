@@ -17,4 +17,21 @@ class VaultsCubit extends Cubit<List<Vault>?> {
     await load();
     return vault;
   }
+
+  bool get canLink => _repository.canLink;
+
+  /// Asks for a folder elsewhere to add as a vault. Null if cancelled.
+  Future<Vault?> link() async {
+    final vault = await _repository.link();
+    if (vault != null) await load();
+    return vault;
+  }
+
+  Future<bool> isAvailable(Vault vault) => _repository.isAvailable(vault);
+
+  /// Takes a linked vault off the list; its files stay where they are.
+  Future<void> unlink(Vault vault) async {
+    await _repository.delete(vault);
+    await load();
+  }
 }

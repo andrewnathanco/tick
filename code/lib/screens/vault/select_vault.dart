@@ -41,6 +41,44 @@ class _VaultView extends StatelessWidget {
     }
   }
 
+  Future<void> _link(BuildContext context) async {
+    final vaults = context.read<VaultsCubit>();
+    final app = context.read<AppCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final vault = await vaults.link();
+      if (vault != null) await app.selectVault(vault);
+    } catch (e) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t open that folder')),
+      );
+    }
+  }
+
+  /// Opens [vault], unless it's a linked folder that can't be reached now.
+  Future<void> _open(BuildContext context, Vault vault) async {
+    final vaults = context.read<VaultsCubit>();
+    final app = context.read<AppCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (await vaults.isAvailable(vault)) {
+      await app.selectVault(vault);
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Can\'t open "${vault.name}". It may have been moved or deleted.',
+        ),
+        action: vault.isLinked
+            ? SnackBarAction(
+                label: 'Remove',
+                onPressed: () => vaults.unlink(vault),
+              )
+            : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -61,7 +99,7 @@ class _VaultView extends StatelessWidget {
                       ? const Center(child: CircularProgressIndicator())
                       : VaultList(
                           vaults: vaults,
-                          onSelected: context.read<AppCubit>().selectVault,
+                          onSelected: (vault) => _open(context, vault),
                         ),
                 ),
               ),
@@ -70,6 +108,14 @@ class _VaultView extends StatelessWidget {
                 fullWidth: true,
                 onPressed: () => _create(context),
               ),
+              if (context.read<VaultsCubit>().canLink)
+                AppButton(
+                  label: "Open Folder",
+                  icon: Icons.folder_open_outlined,
+                  variant: AppButtonVariant.secondary,
+                  fullWidth: true,
+                  onPressed: () => _link(context),
+                ),
             ],
           ),
         ),
