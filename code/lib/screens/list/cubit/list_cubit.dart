@@ -23,6 +23,13 @@ class ListCubit extends Cubit<ListState> {
   /// The list's file, e.g. `Inbox.md`.
   final String path;
 
+  /// Changes can finish after the list is closed (an Undo tapped after
+  /// switching lists): they're still saved, just not shown.
+  @override
+  void emit(ListState state) {
+    if (!isClosed) super.emit(state);
+  }
+
   Future<void> load() async {
     try {
       emit(ListState(list: await _lists.read(path)));

@@ -1,8 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
+import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/data/lists_repository.dart';
+import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/components/app_sheet.dart';
 import 'package:tick/data/vaults_repository.dart';
+import 'package:tick/screens/list_picker/list_picker_sheet.dart';
 import 'package:tick/screens/settings/delete_vault_sheet.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
 
@@ -16,6 +20,8 @@ class SettingsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Column(
       children: [
         SettingsSection(
@@ -28,6 +34,32 @@ class SettingsSheet extends StatelessWidget {
                 final app = context.read<AppCubit>();
                 Navigator.of(context).pop(); // close the sheet
                 app.clearVault(); // back to the vault picker
+              },
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: 'Lists',
+          children: [
+            BlocBuilder<VaultSettingsCubit, VaultSettings?>(
+              builder: (context, settings) {
+                final list = settings?.defaultList ?? ListRef.inbox;
+                return SettingsTile(
+                  icon: Icons.home_outlined,
+                  label: 'Default list',
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        list.name,
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                      Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+                    ],
+                  ),
+                  onTap: () => _pickDefaultList(context, list),
+                );
               },
             ),
           ],
@@ -53,6 +85,18 @@ class SettingsSheet extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _pickDefaultList(BuildContext context, ListRef current) async {
+    final settings = context.read<VaultSettingsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await showListPicker(context, current: current);
+    if (picked == null || picked == current) return;
+    if (!await settings.setDefaultList(picked)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save the default list')),
+      );
+    }
   }
 
   Future<void> _deleteVault(BuildContext context) async {

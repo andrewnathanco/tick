@@ -22,7 +22,8 @@ void main() {
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
-              onPressed: () => showCaptureSheet(context, list: inbox),
+              onPressed: () =>
+                  showCaptureSheet(context, list: inbox, listName: 'Inbox'),
               child: const Text('open'),
             ),
           ),

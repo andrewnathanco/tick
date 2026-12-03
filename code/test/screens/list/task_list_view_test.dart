@@ -11,7 +11,10 @@ void main() {
 
   // created inside each test, so the repository's queued saves run on the
   // test's simulated clock
-  Future<void> showInbox(WidgetTester tester) async {
+  Future<void> showInbox(
+    WidgetTester tester, {
+    VoidCallback? onTitleTap,
+  }) async {
     vault = InMemoryVaultRepository({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
     final inbox = ListCubit(ListsRepository(vault), 'Inbox.md');
     addTearDown(inbox.close);
@@ -22,7 +25,7 @@ void main() {
         home: Scaffold(
           body: BlocProvider.value(
             value: inbox,
-            child: const TaskListView(title: 'Inbox'),
+            child: TaskListView(title: 'Inbox', onTitleTap: onTitleTap),
           ),
         ),
       ),
@@ -103,5 +106,17 @@ void main() {
 
     expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] ten eggs\n');
     expect(find.text('Delete'), findsNothing); // sheet closed
+  });
+
+  testWidgets('the title only has a chevron when it can be tapped', (
+    tester,
+  ) async {
+    await showInbox(tester);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+
+    var tapped = false;
+    await showInbox(tester, onTitleTap: () => tapped = true);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    expect(tapped, isTrue);
   });
 }

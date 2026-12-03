@@ -13,9 +13,13 @@ class TaskListView extends StatelessWidget {
     super.key,
     required this.title,
     this.padding = EdgeInsets.zero,
+    this.onTitleTap,
   });
 
   final String title;
+
+  /// Makes the title a button with a chevron, e.g. to switch lists.
+  final VoidCallback? onTitleTap;
 
   /// Around the scrolling list, e.g. to keep the last items clear of the
   /// command pad's bottom row.
@@ -87,10 +91,7 @@ class TaskListView extends StatelessWidget {
         return ListView(
           padding: padding,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(title, style: theme.textTheme.headlineMedium),
-            ),
+            _Title(title, onTap: onTitleTap),
             if (state.loading)
               const Padding(
                 padding: EdgeInsets.all(32),
@@ -125,6 +126,52 @@ class TaskListView extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title(this.text, {this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.headlineMedium;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                Flexible(
+                  child: Text(
+                    text,
+                    style: style,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (onTap != null)
+                  Icon(
+                    Icons.keyboard_arrow_down,
+                    size: style?.fontSize,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

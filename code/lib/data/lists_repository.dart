@@ -5,6 +5,18 @@ import 'package:tick/data/task_list_format.dart';
 class ListRef {
   const ListRef({required this.path, required this.name});
 
+  /// The list at [path], named after its file.
+  ListRef.fromPath(this.path) : name = _nameOf(path);
+
+  static const inbox = ListRef(path: ListsRepository.inboxPath, name: 'Inbox');
+
+  static String _nameOf(String path) {
+    final file = path.split('/').last;
+    return file.toLowerCase().endsWith('.md')
+        ? file.substring(0, file.length - '.md'.length)
+        : file;
+  }
+
   /// e.g. `Inbox.md` or `Lists/Groceries.md`.
   final String path;
 
@@ -62,11 +74,10 @@ class ListsRepository {
   Future<List<ListRef>> lists() async {
     final named = [
       for (final path in await _vault.list(listsFolder))
-        if (path.toLowerCase().endsWith('.md'))
-          ListRef(path: path, name: _nameOf(path)),
+        if (path.toLowerCase().endsWith('.md')) ListRef.fromPath(path),
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-    return [const ListRef(path: inboxPath, name: 'Inbox'), ...named];
+    return [ListRef.inbox, ...named];
   }
 
   /// The list at [path], or an empty list if its file doesn't exist yet.
@@ -174,10 +185,5 @@ class ListsRepository {
     final found = items.indexOf(item);
     if (found == -1) throw ListItemChanged(path, item);
     return found;
-  }
-
-  static String _nameOf(String path) {
-    final file = path.split('/').last;
-    return file.substring(0, file.length - '.md'.length);
   }
 }

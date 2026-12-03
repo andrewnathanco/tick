@@ -14,6 +14,14 @@ void main() {
 
   setUp(() => given({}));
 
+  test('names a list after its file', () {
+    expect(
+      ListRef.fromPath('Lists/Groceries.md'),
+      const ListRef(path: 'Lists/Groceries.md', name: 'Groceries'),
+    );
+    expect(ListRef.fromPath('Inbox.md'), ListRef.inbox);
+  });
+
   group('lists', () {
     test('always includes the Inbox, even before its file exists', () async {
       expect(await lists.lists(), const [

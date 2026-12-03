@@ -6,7 +6,8 @@ import 'package:tick/components/app_sheet.dart';
 import 'package:tick/screens/capture/captured_items.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 
-/// Opens quick capture, adding to [list] (the Inbox's [ListCubit]).
+/// Opens quick capture, adding to [list], the [ListCubit] of the list called
+/// [listName].
 ///
 /// The sheet stays open after each item, ready for the next; swipe it down
 /// or tap outside it when done. Pasting several lines adds one item per
@@ -14,11 +15,12 @@ import 'package:tick/screens/list/cubit/list_cubit.dart';
 Future<void> showCaptureSheet(
   BuildContext context, {
   required ListCubit list,
+  required String listName,
 }) => showAppSheet(
   context,
-  title: 'Add to Inbox',
+  title: 'Add to $listName',
   // the sheet opens above the home screen, so it's given the same cubit
-  // the Inbox shows: new items appear behind the sheet straight away
+  // the list shows: new items appear behind the sheet straight away
   child: BlocProvider.value(value: list, child: const CaptureForm()),
 );
 

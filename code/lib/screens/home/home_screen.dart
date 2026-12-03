@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
@@ -7,6 +8,7 @@ import 'package:tick/screens/home/widgets/command_pad.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/list/task_list_view.dart';
+import 'package:tick/screens/list_picker/list_picker_sheet.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -20,14 +22,32 @@ class _HomeScreenState extends State<HomeScreen> {
   // created here so each vault (each HomeScreen) gets its own commands
   final _commands = CommandsCubit();
 
-  late final _inbox = ListCubit(
-    context.read<ListsRepository>(),
-    ListsRepository.inboxPath,
-  )..load();
+  /// Starts on the vault's default list (loaded before this screen).
+  late ListRef _current =
+      context.read<VaultSettingsCubit>().state?.defaultList ?? ListRef.inbox;
+
+  /// The list showing. Quick capture adds to it.
+  late ListCubit _list = _open(_current);
+
+  ListCubit _open(ListRef list) =>
+      ListCubit(context.read<ListsRepository>(), list.path)..load();
+
+  Future<void> _pickList() async {
+    final picked = await showListPicker(context, current: _current);
+    if (!mounted || picked == null || picked == _current) return;
+
+    final previous = _list;
+    setState(() {
+      _current = picked;
+      _list = _open(picked);
+    });
+    // after this frame, once nothing is listening to it
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.close());
+  }
 
   @override
   void dispose() {
-    _inbox.close();
+    _list.close();
     _commands.close();
     super.dispose();
   }
@@ -68,16 +88,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _commands),
-        BlocProvider.value(value: _inbox),
+        BlocProvider.value(value: _list),
       ],
       child: Scaffold(
         body: SafeArea(
           child: CommandPad(
-            onTap: () => showCaptureSheet(context, list: _inbox),
+            onTap: () =>
+                showCaptureSheet(context, list: _list, listName: _current.name),
             onResult: _onResult,
             nextDots: _commands.nextDots,
-            child: const TaskListView(
-              title: 'Inbox',
+            child: TaskListView(
+              key: ValueKey(_current.path), // start each list at the top
+              title: _current.name,
+              onTitleTap: _pickList,
               // keep the last items clear of the pad's bottom row
               padding: EdgeInsets.only(bottom: 160),
             ),

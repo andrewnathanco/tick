@@ -1,0 +1,5 @@
+- list view
+    - not a huge fan of how the list view looks, will need to change that
+    - add the ability to add an icon or emoji to the list
+    - change the create new list screen
+    - automatically flag bad characters while searching by validating the input instead of after submitting
