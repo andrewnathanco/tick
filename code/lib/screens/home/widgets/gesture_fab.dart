@@ -6,11 +6,15 @@ class GestureFab extends StatefulWidget {
     super.key,
     required this.onPressed,
     this.onDragStart,
+    this.onDragUpdate,
     this.onDragEnd,
   });
 
   final VoidCallback onPressed;
   final VoidCallback? onDragStart;
+
+  /// Called after each move with the button's offset from its home.
+  final ValueChanged<Offset>? onDragUpdate;
   final VoidCallback? onDragEnd;
 
   /// Width and height of the button (FloatingActionButton.large).
@@ -42,7 +46,10 @@ class _GestureFabState extends State<GestureFab> {
   Widget build(BuildContext context) {
     return GestureDetector(
       onPanStart: (_) => _start(),
-      onPanUpdate: (details) => setState(() => _drag += details.delta),
+      onPanUpdate: (details) {
+        setState(() => _drag += details.delta);
+        widget.onDragUpdate?.call(_drag);
+      },
       onPanEnd: (_) => _reset(),
       onPanCancel: _reset,
       child: AnimatedContainer(
