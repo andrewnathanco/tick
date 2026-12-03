@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/command_grid.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
@@ -15,6 +16,7 @@ class CommandPad extends StatefulWidget {
     required this.onResult,
     this.child,
     this.nextDots,
+    this.completions,
     this.hintBuilder,
     this.holdDuration = const Duration(milliseconds: 10),
     this.closeDuration = const Duration(milliseconds: 1000),
@@ -34,6 +36,10 @@ class CommandPad extends StatefulWidget {
   /// Which dots continue the chain toward a command, ringed on the grid.
   /// Called with the chain so far (empty before the first dot).
   final Set<int> Function(List<int> chain)? nextDots;
+
+  /// The commands the chain is one dot away from, by the dot that completes
+  /// each. Those dots show the command's symbol.
+  final Map<int, Command> Function(List<int> chain)? completions;
 
   /// Builds a hint shown above the grid once a chain has started, such as
   /// the commands it could still become.
@@ -293,6 +299,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
                   openProgress: _open,
                   button: _button,
                   nextDots: widget.nextDots,
+                  completions: widget.completions,
                 ),
               ),
               if (widget.hintBuilder != null)

@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/chain_painter.dart';
+import 'package:tick/screens/home/widgets/command_symbol_view.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
@@ -20,6 +22,7 @@ class CommandGrid extends StatelessWidget {
     required this.openProgress,
     required this.button,
     this.nextDots,
+    this.completions,
   });
 
   final PadLayout layout;
@@ -45,6 +48,10 @@ class CommandGrid extends StatelessWidget {
   /// Which dots continue the chain toward a command; they get a ring.
   final Set<int> Function(List<int> chain)? nextDots;
 
+  /// The commands the chain is one dot away from, by the dot that completes
+  /// each. Those dots show the command's symbol instead of a plain dot.
+  final Map<int, Command> Function(List<int> chain)? completions;
+
   static const _duration = Duration(milliseconds: 100);
   static const closeIconShrink = 25;
 
@@ -62,6 +69,10 @@ class CommandGrid extends StatelessWidget {
         final lastDot = state.chain.isEmpty ? null : state.chain.last;
         final cubit = context.read<ChainCubit>();
         final suggested = nextDots?.call(state.chain) ?? const <int>{};
+        // only once a chain has started: at rest the pad stays plain dots
+        final completing = state.chain.isEmpty
+            ? const <int, Command>{}
+            : completions?.call(state.chain) ?? const <int, Command>{};
         final visits = <int, int>{};
         for (final cell in state.chain) {
           visits[cell] = (visits[cell] ?? 0) + 1;
@@ -119,22 +130,35 @@ class CommandGrid extends StatelessWidget {
                           ? 1
                           : 0.4,
                       duration: _duration,
-                      child: AnimatedContainer(
+                      child: AnimatedSwitcher(
                         duration: _duration,
-                        width: _dotSize(
-                          cell == current,
-                          registered.contains(cell),
-                        ),
-                        height: _dotSize(
-                          cell == current,
-                          registered.contains(cell),
-                        ),
-                        decoration: BoxDecoration(
-                          color: cell == current || registered.contains(cell)
-                              ? colors.primary
-                              : colors.outlineVariant,
-                          shape: BoxShape.circle,
-                        ),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: switch (completing[cell]) {
+                          final command? => CommandSymbolView(
+                            command.symbol,
+                            key: ValueKey(command.id),
+                          ),
+                          null => AnimatedContainer(
+                            key: const ValueKey('dot'),
+                            duration: _duration,
+                            width: _dotSize(
+                              cell == current,
+                              registered.contains(cell),
+                            ),
+                            height: _dotSize(
+                              cell == current,
+                              registered.contains(cell),
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  cell == current || registered.contains(cell)
+                                  ? colors.primary
+                                  : colors.outlineVariant,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        },
                       ),
                     ),
                   ),
@@ -164,8 +188,11 @@ class CommandGrid extends StatelessWidget {
                 ),
 
             // rings on the dots that lead toward a command
+            // (dots showing a command's symbol go without)
             for (final cell in suggested)
-              if (cell >= 0 && cell < PadLayout.dotCount)
+              if (cell >= 0 &&
+                  cell < PadLayout.dotCount &&
+                  !completing.containsKey(cell))
                 _cell(
                   cell,
                   IgnorePointer(

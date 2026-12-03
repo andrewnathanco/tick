@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app.dart';
 import 'package:tick/app/app_cubit.dart';
+import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
 import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
@@ -35,7 +36,12 @@ void main() {
     await _letFilesLoad(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
 
-    showSettingsSheet(tester.element(find.byType(HomeScreen)));
+    showSettingsSheet(
+      tester.element(find.byType(HomeScreen)),
+      list: ListRef.inbox,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App')); // vault settings are app-wide
     await tester.pumpAndSettle();
   }
 

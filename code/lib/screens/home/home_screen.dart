@@ -34,12 +34,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _pickList() async {
     final picked = await showListPicker(context, current: _current);
-    if (!mounted || picked == null || picked == _current) return;
+    if (mounted && picked != null) _show(picked);
+  }
 
+  /// Settings can rename or delete the list showing; follow it.
+  Future<void> _openSettings() async {
+    final change = await showSettingsSheet(context, list: _current);
+    if (!mounted || change == null) return;
+    _show(change.show);
+    _showMessage(change.message);
+  }
+
+  void _show(ListRef list) {
+    if (list == _current) return;
     final previous = _list;
     setState(() {
-      _current = picked;
-      _list = _open(picked);
+      _current = list;
+      _list = _open(list);
     });
     // after this frame, once nothing is listening to it
     WidgetsBinding.instance.addPostFrameCallback((_) => previous.close());
@@ -55,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onResult(PadResult result) {
     switch (result) {
       case OpenSettings():
-        showSettingsSheet(context);
+        _openSettings();
       case OpenSearch():
         break; // search isn't built yet
       case LockedIn(:final chain):
@@ -97,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 showCaptureSheet(context, list: _list, listName: _current.name),
             onResult: _onResult,
             nextDots: _commands.nextDots,
+            completions: _commands.completions,
             child: TaskListView(
               key: ValueKey(_current.path), // start each list at the top
               title: _current.name,

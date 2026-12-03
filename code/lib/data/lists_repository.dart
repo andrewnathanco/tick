@@ -146,29 +146,89 @@ class ListsRepository {
   Future<TaskList> insertItem(String path, int index, TaskItem item) =>
       _update(path, (list) => list.insertItem(index, item));
 
+  /// Why [name] can't be used for a list, or null if it can.
+  ///
+  /// A name can't be empty, start with `.` (hidden files) or contain `/` or
+  /// `\` (folders). It also can't match one of [existing], ignoring case;
+  /// [renaming] is left out of that check, so a list can keep its name or
+  /// change only its case.
+  static String? nameProblem(
+    String name, {
+    Iterable<ListRef> existing = const [],
+    ListRef? renaming,
+  }) {
+    final clean = name.trim();
+    if (clean.isEmpty) return 'Enter a name';
+    if (clean.startsWith('.')) return 'Names can\'t start with "."';
+    if (clean.contains('/') || clean.contains(r'\')) {
+      return 'Names can\'t contain / or \\';
+    }
+    final taken = existing.any(
+      (list) =>
+          list.path != renaming?.path &&
+          list.name.toLowerCase() == clean.toLowerCase(),
+    );
+    if (taken) return 'There\'s already a list called "$clean"';
+    return null;
+  }
+
   /// Creates an empty list called [name] in the `Lists` folder.
   ///
-  /// Throws [ArgumentError] if the name is empty, contains `/` or `\`, starts
-  /// with `.`, or a list with that name already exists.
+  /// Throws [ArgumentError] if [nameProblem] finds a problem with the name.
   Future<ListRef> createList(String name) => _serialized(() async {
-    final clean = name.trim();
-    if (clean.isEmpty ||
-        clean.startsWith('.') ||
-        clean.contains('/') ||
-        clean.contains(r'\')) {
-      throw ArgumentError.value(name, 'name', 'is not a valid list name');
-    }
-    final taken = (await lists()).any(
-      (list) => list.name.toLowerCase() == clean.toLowerCase(),
-    );
-    if (taken) {
-      throw ArgumentError.value(name, 'name', 'is already used by a list');
-    }
-
-    final ref = ListRef(path: '$listsFolder/$clean.md', name: clean);
+    _checkName(name, await lists());
+    final ref = ListRef.fromPath('$listsFolder/${name.trim()}.md');
     await _vault.write(ref.path, '');
     return ref;
   });
+
+  /// Renames [list] to [name], keeping its contents. Returns the renamed
+  /// list.
+  ///
+  /// Throws [ArgumentError] for the Inbox, or if [nameProblem] finds a
+  /// problem with the name.
+  Future<ListRef> renameList(ListRef list, String name) =>
+      _serialized(() async {
+        if (list.isInbox) {
+          throw ArgumentError.value(list, 'list', 'can\'t be renamed');
+        }
+        _checkName(name, await lists(), renaming: list);
+        final renamed = ListRef.fromPath('$listsFolder/${name.trim()}.md');
+        if (renamed == list) return list;
+
+        final contents = await _vault.exists(list.path)
+            ? await _vault.read(list.path)
+            : '';
+        // on a case-insensitive disk (the default on iPhone and Mac) a
+        // change of case is the same file, so it must go before it's
+        // written again; otherwise write first, so nothing is ever lost
+        if (renamed.path.toLowerCase() == list.path.toLowerCase()) {
+          await _vault.delete(list.path);
+          await _vault.write(renamed.path, contents);
+        } else {
+          await _vault.write(renamed.path, contents);
+          await _vault.delete(list.path);
+        }
+        return renamed;
+      });
+
+  /// Deletes [list] and everything in it. Throws [ArgumentError] for the
+  /// Inbox.
+  Future<void> deleteList(ListRef list) => _serialized(() async {
+    if (list.isInbox) {
+      throw ArgumentError.value(list, 'list', 'can\'t be deleted');
+    }
+    await _vault.delete(list.path);
+  });
+
+  static void _checkName(
+    String name,
+    List<ListRef> existing, {
+    ListRef? renaming,
+  }) {
+    final problem = nameProblem(name, existing: existing, renaming: renaming);
+    if (problem != null) throw ArgumentError.value(name, 'name', problem);
+  }
 
   Future<TaskList> _update(String path, TaskList Function(TaskList) change) =>
       _serialized(() async {

@@ -1,0 +1,79 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tick/components/app_button.dart';
+import 'package:tick/components/app_sheet.dart';
+import 'package:tick/data/lists_repository.dart';
+
+/// Asks whether to delete [list] and everything in it. Returns true if the
+/// user confirmed.
+Future<bool> showDeleteListSheet(BuildContext context, ListRef list) async {
+  final confirmed = await showAppSheet<bool>(
+    context,
+    title: 'Delete "${list.name}"?',
+    child: _DeleteListForm(list: list),
+  );
+  return confirmed ?? false;
+}
+
+class _DeleteListForm extends StatefulWidget {
+  const _DeleteListForm({required this.list});
+
+  final ListRef list;
+
+  @override
+  State<_DeleteListForm> createState() => _DeleteListFormState();
+}
+
+class _DeleteListFormState extends State<_DeleteListForm> {
+  /// How many items will go with it, once counted.
+  int? _count;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<ListsRepository>().read(widget.list.path).then((list) {
+      if (mounted) setState(() => _count = list.items.length);
+    }, onError: (_) {});
+  }
+
+  String get _message {
+    final what = switch (_count) {
+      null => 'the list and everything in it',
+      0 => 'the list',
+      1 => 'the list and its 1 item',
+      final count => 'the list and its $count items',
+    };
+    return 'This deletes $what. It can\'t be undone.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        Text(
+          _message,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        AppButton(
+          label: 'Delete list',
+          icon: Icons.delete_outline,
+          variant: AppButtonVariant.destructive,
+          fullWidth: true,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          fullWidth: true,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+      ],
+    );
+  }
+}

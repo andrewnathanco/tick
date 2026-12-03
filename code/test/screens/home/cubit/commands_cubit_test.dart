@@ -4,9 +4,24 @@ import 'package:tick/screens/home/cubit/commands_cubit.dart';
 
 void main() {
   group('CommandsCubit.find', () {
-    const short = Command(id: 'short', name: 'Short', chain: [10, 7]);
-    const long = Command(id: 'long', name: 'Long', chain: [10, 7, 4]);
-    const other = Command(id: 'other', name: 'Other', chain: [11, 8]);
+    const short = Command(
+      id: 'short',
+      name: 'Short',
+      chain: [10, 7],
+      symbol: EmojiSymbol('short'),
+    );
+    const long = Command(
+      id: 'long',
+      name: 'Long',
+      chain: [10, 7, 4],
+      symbol: EmojiSymbol('long'),
+    );
+    const other = Command(
+      id: 'other',
+      name: 'Other',
+      chain: [11, 8],
+      symbol: EmojiSymbol('other'),
+    );
 
     late CommandsCubit cubit;
     setUp(() => cubit = CommandsCubit(const [short, long, other]));
@@ -36,9 +51,24 @@ void main() {
   });
 
   group('CommandsCubit hints', () {
-    const short = Command(id: 'short', name: 'Short', chain: [10, 7]);
-    const long = Command(id: 'long', name: 'Long', chain: [10, 7, 4]);
-    const other = Command(id: 'other', name: 'Other', chain: [11, 8]);
+    const short = Command(
+      id: 'short',
+      name: 'Short',
+      chain: [10, 7],
+      symbol: EmojiSymbol('short'),
+    );
+    const long = Command(
+      id: 'long',
+      name: 'Long',
+      chain: [10, 7, 4],
+      symbol: EmojiSymbol('long'),
+    );
+    const other = Command(
+      id: 'other',
+      name: 'Other',
+      chain: [11, 8],
+      symbol: EmojiSymbol('other'),
+    );
 
     late CommandsCubit cubit;
     setUp(() => cubit = CommandsCubit(const [long, short, other]));
@@ -74,5 +104,43 @@ void main() {
     final cubit = CommandsCubit();
     expect(cubit.state, sampleCommands);
     cubit.close();
+  });
+
+  group('CommandsCubit.completions', () {
+    const short = Command(
+      id: 'short',
+      name: 'Short',
+      chain: [10, 7],
+      symbol: EmojiSymbol('📝'),
+    );
+    const long = Command(
+      id: 'long',
+      name: 'Long',
+      chain: [10, 7, 4],
+      symbol: EmojiSymbol('🚀'),
+    );
+    const side = Command(
+      id: 'side',
+      name: 'Side',
+      chain: [10, 6],
+      symbol: EmojiSymbol('🪝'),
+    );
+
+    late CommandsCubit cubit;
+    setUp(() => cubit = CommandsCubit(const [short, long, side]));
+    tearDown(() => cubit.close());
+
+    test('maps each completing dot to its command', () {
+      expect(cubit.completions([10]), {7: short, 6: side});
+    });
+
+    test('only looks one dot ahead', () {
+      expect(cubit.completions([10, 7]), {4: long});
+    });
+
+    test('is empty when no command is one dot away', () {
+      expect(cubit.completions([10, 7, 4]), isEmpty);
+      expect(cubit.completions([11]), isEmpty);
+    });
   });
 }

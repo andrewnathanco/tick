@@ -236,4 +236,98 @@ void main() {
       }
     });
   });
+
+  group('nameProblem', () {
+    const groceries = ListRef(path: 'Lists/Groceries.md', name: 'Groceries');
+    final existing = [ListRef.inbox, groceries];
+
+    test('allows a normal name, with spaces', () {
+      expect(
+        ListsRepository.nameProblem('Gift ideas', existing: existing),
+        isNull,
+      );
+    });
+
+    test('flags empty, hidden and path-like names', () {
+      for (final name in ['', '  ', '.hidden', 'a/b', r'a\b']) {
+        expect(ListsRepository.nameProblem(name), isNotNull, reason: name);
+      }
+    });
+
+    test('flags a taken name, ignoring case, including the Inbox', () {
+      expect(
+        ListsRepository.nameProblem('groceries', existing: existing),
+        isNotNull,
+      );
+      expect(
+        ListsRepository.nameProblem('INBOX', existing: existing),
+        isNotNull,
+      );
+    });
+
+    test('lets a list keep its own name when renaming', () {
+      expect(
+        ListsRepository.nameProblem(
+          'groceries',
+          existing: existing,
+          renaming: groceries,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('renameList', () {
+    const groceries = ListRef(path: 'Lists/Groceries.md', name: 'Groceries');
+
+    test('moves the contents to the new name', () async {
+      given({'Lists/Groceries.md': '- [ ] milk\n'});
+      final renamed = await lists.renameList(groceries, ' Shopping ');
+
+      expect(
+        renamed,
+        const ListRef(path: 'Lists/Shopping.md', name: 'Shopping'),
+      );
+      expect(vault.files, {'Lists/Shopping.md': '- [ ] milk\n'});
+    });
+
+    test('can change only the case', () async {
+      given({'Lists/Groceries.md': '- [ ] milk\n'});
+      final renamed = await lists.renameList(groceries, 'groceries');
+
+      expect(renamed.path, 'Lists/groceries.md');
+      expect(vault.files, {'Lists/groceries.md': '- [ ] milk\n'});
+    });
+
+    test('rejects a taken name and keeps the list', () async {
+      given({'Lists/Groceries.md': 'a', 'Lists/Work.md': 'b'});
+      await expectLater(
+        lists.renameList(groceries, 'work'),
+        throwsArgumentError,
+      );
+      expect(vault.files, {'Lists/Groceries.md': 'a', 'Lists/Work.md': 'b'});
+    });
+
+    test('refuses the Inbox', () async {
+      given({'Inbox.md': ''});
+      await expectLater(
+        lists.renameList(ListRef.inbox, 'Other'),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('deleteList', () {
+    test('deletes the file', () async {
+      given({'Inbox.md': '', 'Lists/Groceries.md': '- [ ] milk\n'});
+      await lists.deleteList(ListRef.fromPath('Lists/Groceries.md'));
+      expect(vault.files, {'Inbox.md': ''});
+    });
+
+    test('refuses the Inbox', () async {
+      given({'Inbox.md': ''});
+      await expectLater(lists.deleteList(ListRef.inbox), throwsArgumentError);
+      expect(vault.files, {'Inbox.md': ''});
+    });
+  });
 }

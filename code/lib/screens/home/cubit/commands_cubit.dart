@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tick/models/command.dart';
 
 /// The open vault's commands.
@@ -34,6 +35,15 @@ class CommandsCubit extends Cubit<List<Command>> {
         command.chain[chain.length],
   };
 
+  /// The commands [chain] is one dot away from, by the dot that would
+  /// complete each.
+  Map<int, Command> completions(List<int> chain) => {
+    for (final command in state)
+      if (command.chain.length == chain.length + 1 &&
+          _startsWith(command.chain, chain))
+        command.chain.last: command,
+  };
+
   static bool _startsWith(List<int> list, List<int> prefix) {
     if (prefix.length > list.length) return false;
     for (var i = 0; i < prefix.length; i++) {
@@ -46,8 +56,28 @@ class CommandsCubit extends Cubit<List<Command>> {
 /// Hard-coded until commands are saved per vault. Chains assume the 5-row
 /// grid, where 9, 10 and 11 are the dots just above the button.
 const sampleCommands = [
-  Command(id: 'up', name: 'Sample: up', chain: [10, 7]),
-  Command(id: 'up-up', name: 'Sample: up up', chain: [10, 7, 4]),
-  Command(id: 'left-hook', name: 'Sample: left hook', chain: [10, 6]),
-  Command(id: 'right-side', name: 'Sample: right side', chain: [11, 8, 5]),
+  Command(
+    id: 'up',
+    name: 'Sample: up',
+    chain: [10, 7],
+    symbol: EmojiSymbol('📝'),
+  ),
+  Command(
+    id: 'up-up',
+    name: 'Sample: up up',
+    chain: [10, 7, 4],
+    symbol: EmojiSymbol('🚀'),
+  ),
+  Command(
+    id: 'left-hook',
+    name: 'Sample: left hook',
+    chain: [10, 6],
+    symbol: IconSymbol(Icons.shopping_cart_outlined),
+  ),
+  Command(
+    id: 'right-side',
+    name: 'Sample: right side',
+    chain: [11, 8, 5],
+    symbol: IconSymbol(Icons.timer_outlined),
+  ),
 ];

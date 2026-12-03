@@ -2,21 +2,204 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/components/app_sheet.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
-import 'package:tick/components/app_sheet.dart';
 import 'package:tick/data/vaults_repository.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
+import 'package:tick/screens/settings/delete_list_sheet.dart';
 import 'package:tick/screens/settings/delete_vault_sheet.dart';
+import 'package:tick/screens/settings/rename_list_sheet.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
 
-/// Opens the app's settings in a bottom sheet.
-Future<void> showSettingsSheet(BuildContext context) =>
-    showAppSheet(context, title: 'Settings', child: const SettingsSheet());
+/// A change to the list settings were opened for: the list to show now
+/// (renamed, or another after a delete) and a message saying what happened.
+typedef ListChange = ({ListRef show, String message});
 
-/// The body of the settings sheet.
-class SettingsSheet extends StatelessWidget {
-  const SettingsSheet({super.key});
+/// Opens settings in a bottom sheet, on the tab for [list] (the list
+/// showing). Returns a [ListChange] if the list was renamed or deleted.
+Future<ListChange?> showSettingsSheet(
+  BuildContext context, {
+  required ListRef list,
+}) => showAppSheet<ListChange>(
+  context,
+  title: 'Settings',
+  child: SettingsSheet(list: list),
+);
+
+/// The body of the settings sheet: a tab for [list]'s settings and one for
+/// the whole app.
+class SettingsSheet extends StatefulWidget {
+  const SettingsSheet({super.key, required this.list});
+
+  final ListRef list;
+
+  @override
+  State<SettingsSheet> createState() => _SettingsSheetState();
+}
+
+class _SettingsSheetState extends State<SettingsSheet>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(length: 2, vsync: this)
+    ..addListener(() => setState(() {}));
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TabBar(
+          controller: _tabs,
+          tabs: [
+            Tab(text: widget.list.name),
+            const Tab(text: 'App'),
+          ],
+        ),
+        // the sheet is only as tall as its contents, so the tabs swap the
+        // body below rather than sitting side by side in a TabBarView
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: switch (_tabs.index) {
+            0 => ListSettings(list: widget.list),
+            _ => const AppSettings(),
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Settings for one list.
+class ListSettings extends StatelessWidget {
+  const ListSettings({super.key, required this.list});
+
+  final ListRef list;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSection(
+          children: [
+            BlocBuilder<VaultSettingsCubit, VaultSettings?>(
+              builder: (context, settings) {
+                final isDefault =
+                    (settings?.defaultList ?? ListRef.inbox) == list;
+                // there's always a default: turning it off hands it back to
+                // the Inbox, so the Inbox's own switch can't be turned off
+                final canChange = !(isDefault && list.isInbox);
+                void toggle() =>
+                    _setDefault(context, isDefault ? ListRef.inbox : list);
+
+                return SettingsTile(
+                  icon: Icons.home_outlined,
+                  label: 'Default list',
+                  trailing: Switch(
+                    value: isDefault,
+                    onChanged: canChange ? (_) => toggle() : null,
+                  ),
+                  onTap: canChange ? toggle : null,
+                );
+              },
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text(
+            'Tick opens on the default list.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        // the Inbox is always there, as it's where things land by default
+        if (!list.isInbox)
+          SettingsSection(
+            children: [
+              SettingsTile(
+                icon: Icons.edit_outlined,
+                label: 'Rename',
+                onTap: () => _rename(context),
+              ),
+              SettingsTile(
+                icon: Icons.delete_outline,
+                label: 'Delete list',
+                destructive: true,
+                onTap: () => _delete(context),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> _rename(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final settings = context.read<VaultSettingsCubit>();
+
+    final renamed = await showRenameListSheet(context, list);
+    if (renamed == null || renamed == list) return;
+
+    // the default is saved by path, so it follows the list to its new name
+    if (settings.state?.defaultList == list) {
+      await settings.setDefaultList(renamed);
+    }
+    navigator.pop<ListChange>((
+      show: renamed,
+      message: 'Renamed to "${renamed.name}"',
+    ));
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final settings = context.read<VaultSettingsCubit>();
+    final lists = context.read<ListsRepository>();
+
+    if (!await showDeleteListSheet(context, list)) return;
+    try {
+      await lists.deleteList(list);
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Couldn\'t delete "${list.name}"')),
+      );
+      return;
+    }
+
+    if (settings.state?.defaultList == list) {
+      await settings.setDefaultList(ListRef.inbox);
+    }
+    navigator.pop<ListChange>((
+      show: settings.state?.defaultList ?? ListRef.inbox,
+      message: 'Deleted "${list.name}"',
+    ));
+  }
+
+  Future<void> _setDefault(BuildContext context, ListRef list) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await context.read<VaultSettingsCubit>().setDefaultList(list)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save the default list')),
+      );
+    }
+  }
+}
+
+/// Settings for the whole app and the open vault.
+class AppSettings extends StatelessWidget {
+  const AppSettings({super.key});
 
   @override
   Widget build(BuildContext context) {

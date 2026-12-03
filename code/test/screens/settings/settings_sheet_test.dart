@@ -8,36 +8,184 @@ import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 void main() {
-  testWidgets('picks the default list', (tester) async {
-    // created inside the test, so saves run on its simulated clock
-    final vault = InMemoryVaultRepository({'Lists/Groceries.md': ''});
-    final settings = VaultSettingsCubit(VaultSettingsRepository(vault));
+  const groceries = ListRef(path: 'Lists/Groceries.md', name: 'Groceries');
+  const shopping = ListRef(path: 'Lists/Shopping.md', name: 'Shopping');
+
+  late InMemoryVaultRepository vault;
+  late VaultSettingsCubit settings;
+  ListChange? change;
+
+  // created inside each test, so saves run on its simulated clock
+  Future<void> openSettings(
+    WidgetTester tester,
+    ListRef list, {
+    ListRef defaultList = ListRef.inbox,
+  }) async {
+    vault = InMemoryVaultRepository({
+      'Inbox.md': '',
+      'Lists/Groceries.md': '- [ ] milk\n- [ ] eggs\n',
+      'Lists/Work.md': '',
+    });
+    settings = VaultSettingsCubit(VaultSettingsRepository(vault));
     addTearDown(settings.close);
     await settings.load();
+    await settings.setDefaultList(defaultList);
+    change = null;
+
+    // a tall screen, so the whole sheet fits
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       RepositoryProvider.value(
         value: ListsRepository(vault),
         child: BlocProvider.value(
           value: settings,
-          child: const MaterialApp(home: Scaffold(body: SettingsSheet())),
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async =>
+                      change = await showSettingsSheet(context, list: list),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
-
-    expect(find.text('Default list'), findsOneWidget);
-    expect(find.text('Inbox'), findsOneWidget);
-
-    await tester.tap(find.text('Default list'));
+    await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Groceries'));
-    await tester.pumpAndSettle();
+  }
 
-    expect(settings.state?.defaultList.name, 'Groceries');
-    expect(find.text('Groceries'), findsOneWidget); // shown on the tile
-    expect(
-      vault.files[VaultSettingsRepository.path],
-      contains('Lists/Groceries.md'),
-    );
+  Switch defaultSwitch(WidgetTester tester) =>
+      tester.widget<Switch>(find.byType(Switch));
+
+  group('list tab', () {
+    testWidgets('opens first, named after the list', (tester) async {
+      await openSettings(tester, groceries);
+
+      expect(find.widgetWithText(Tab, 'Groceries'), findsOneWidget);
+      expect(find.text('Rename'), findsOneWidget);
+      expect(find.text('Delete list'), findsOneWidget);
+      expect(find.text('Switch vault'), findsNothing);
+    });
+
+    testWidgets('makes the list the default, and back to the Inbox', (
+      tester,
+    ) async {
+      await openSettings(tester, groceries);
+      expect(defaultSwitch(tester).value, isFalse);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(settings.state?.defaultList, groceries);
+      expect(defaultSwitch(tester).value, isTrue);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(settings.state?.defaultList, ListRef.inbox);
+    });
+
+    testWidgets('the Inbox stays the default and can not be renamed', (
+      tester,
+    ) async {
+      await openSettings(tester, ListRef.inbox);
+
+      expect(defaultSwitch(tester).value, isTrue);
+      expect(defaultSwitch(tester).onChanged, isNull);
+      expect(find.text('Rename'), findsNothing);
+      expect(find.text('Delete list'), findsNothing);
+    });
+
+    testWidgets('renames the list, and the default follows it', (tester) async {
+      await openSettings(tester, groceries, defaultList: groceries);
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Shopping');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.pumpAndSettle();
+
+      expect(vault.files['Lists/Shopping.md'], '- [ ] milk\n- [ ] eggs\n');
+      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
+      expect(settings.state?.defaultList, shopping);
+      expect(change?.show, shopping);
+      expect(find.text('Settings'), findsNothing); // closed
+    });
+
+    testWidgets('flags a taken name while typing', (tester) async {
+      await openSettings(tester, groceries);
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'work');
+      await tester.pump();
+
+      expect(
+        find.text('There\'s already a list called "work"'),
+        findsOneWidget,
+      );
+      final rename = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Rename'),
+      );
+      expect(rename.onPressed, isNull);
+    });
+
+    testWidgets('deletes the list after confirming', (tester) async {
+      await openSettings(tester, groceries, defaultList: groceries);
+      await tester.tap(find.text('Delete list'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'This deletes the list and its 2 items. It can\'t be undone.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete list'));
+      await tester.pumpAndSettle();
+
+      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
+      expect(settings.state?.defaultList, ListRef.inbox);
+      expect(change?.show, ListRef.inbox);
+      expect(change?.message, 'Deleted "Groceries"');
+    });
+
+    testWidgets('keeps the list when delete is cancelled', (tester) async {
+      await openSettings(tester, groceries);
+      await tester.tap(find.text('Delete list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(vault.files.containsKey('Lists/Groceries.md'), isTrue);
+      expect(find.text('Settings'), findsOneWidget); // still open
+    });
+  });
+
+  group('app tab', () {
+    testWidgets('has the app-wide settings', (tester) async {
+      await openSettings(tester, groceries);
+      await tester.tap(find.text('App'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Switch vault'), findsOneWidget);
+      expect(find.text('Rename'), findsNothing);
+    });
+
+    testWidgets('picks the default list', (tester) async {
+      await openSettings(tester, ListRef.inbox);
+      await tester.tap(find.text('App'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Default list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work'));
+      await tester.pumpAndSettle();
+
+      expect(settings.state?.defaultList.name, 'Work');
+      expect(find.text('Work'), findsOneWidget); // shown on the tile
+    });
   });
 }
