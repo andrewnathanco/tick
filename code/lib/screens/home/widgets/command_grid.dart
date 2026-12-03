@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/screens/home/cubit/chain_cubit.dart';
+import 'package:tick/screens/home/widgets/chain_painter.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
@@ -14,6 +16,7 @@ class CommandGrid extends StatelessWidget {
     required this.onSearch,
     required this.revealed,
     required this.holdProgress,
+    required this.button,
   });
 
   final PadLayout layout;
@@ -26,6 +29,9 @@ class CommandGrid extends StatelessWidget {
 
   /// How far the hold on the current dot has got, from 0 to 1.
   final Animation<double> holdProgress;
+
+  /// The button's center while dragging, for the chain's trailing line.
+  final ValueListenable<Offset> button;
 
   static const _duration = Duration(milliseconds: 100);
   static const closeIconShrink = 25;
@@ -43,6 +49,10 @@ class CommandGrid extends StatelessWidget {
         final registered = state.chain.toSet();
         final chainStarted = state.chain.isNotEmpty;
         final cubit = context.read<ChainCubit>();
+        final visits = <int, int>{};
+        for (final cell in state.chain) {
+          visits[cell] = (visits[cell] ?? 0) + 1;
+        }
 
         return Stack(
           children: [
@@ -66,6 +76,22 @@ class CommandGrid extends StatelessWidget {
                     ),
                   ),
                 ),
+
+            // lines between registered dots, behind the dots
+            Positioned.fill(
+              child: IgnorePointer(
+                child: _fade(
+                  CustomPaint(
+                    painter: ChainPainter(
+                      layout: layout,
+                      chain: state.chain,
+                      button: button,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
             for (var cell = 0; cell < PadLayout.dotCount; cell++)
               _cell(
@@ -99,8 +125,32 @@ class CommandGrid extends StatelessWidget {
                 ),
               ),
 
-            // the hold ring on the current dot
-            if (current != null && current < PadLayout.dotCount)
+            // how many times a dot appears in the chain, when more than once
+            for (final MapEntry(key: cell, value: count) in visits.entries)
+              if (count > 1)
+                _cell(
+                  cell,
+                  IgnorePointer(
+                    child: _fade(
+                      Transform.translate(
+                        offset: const Offset(16, -16),
+                        child: Text(
+                          '$count',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+            // the hold ring on the current dot, or on undo
+            if (current != null &&
+                (current < PadLayout.dotCount ||
+                    (current == PadLayout.undoSearchCell && chainStarted)))
               _cell(
                 current,
                 IgnorePointer(

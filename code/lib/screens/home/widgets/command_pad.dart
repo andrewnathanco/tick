@@ -14,7 +14,8 @@ class CommandPad extends StatefulWidget {
     required this.onSettings,
     required this.onSearch,
     this.child,
-    this.holdDuration = const Duration(milliseconds: 100),
+    this.holdDuration = const Duration(milliseconds: 10),
+    this.undoRepeat = const Duration(milliseconds: 100),
   });
 
   final VoidCallback onTap;
@@ -27,6 +28,10 @@ class CommandPad extends StatefulWidget {
 
   /// How long the button must stay on a dot to register it.
   final Duration holdDuration;
+
+  /// While holding on undo, how often another dot is removed after the
+  /// first.
+  final Duration undoRepeat;
 
   @override
   State<CommandPad> createState() => _CommandPadState();
@@ -42,6 +47,10 @@ class _CommandPadState extends State<CommandPad>
     duration: widget.holdDuration,
   )..addStatusListener(_onHoldStatus);
 
+  /// The button's center while dragging, for drawing the chain's trailing
+  /// line without rebuilding the pad every frame.
+  final _button = ValueNotifier(Offset.zero);
+
   bool _revealed = false;
 
   static const _fadeDuration = Duration(milliseconds: 150);
@@ -49,16 +58,19 @@ class _CommandPadState extends State<CommandPad>
   @override
   void dispose() {
     _hold.dispose();
+    _button.dispose();
     _chain.close();
     super.dispose();
   }
 
-  void _onDragStart() {
+  void _onDragStart(PadLayout layout) {
+    _button.value = layout.home;
     setState(() => _revealed = true);
     _chain.enter(PadLayout.homeCell); // the drag starts on the X
   }
 
   void _onDragUpdate(Offset offset, PadLayout layout) {
+    _button.value = layout.home + offset;
     final current = _chain.state.currentCell;
     final cell = layout.cellAt(layout.home + offset, current: current);
     if (cell == current) return;
@@ -68,10 +80,17 @@ class _CommandPadState extends State<CommandPad>
     _restartHold(cell);
   }
 
-  /// Starts the hold timer if [cell] is a dot that can be registered next.
+  /// Starts the hold timer if [cell] is a dot that can be registered next,
+  /// or undo while there are dots to remove.
   void _restartHold(int? cell) {
-    _hold.reset();
-    if (cell != null && _chain.canRegister(cell)) _hold.forward();
+    _hold
+      ..reset()
+      ..duration = widget.holdDuration;
+    if (cell == null) return;
+
+    final canUndo =
+        cell == PadLayout.undoSearchCell && _chain.state.chain.isNotEmpty;
+    if (_chain.canRegister(cell) || canUndo) _hold.forward();
   }
 
   void _onHoldStatus(AnimationStatus status) {
@@ -79,9 +98,21 @@ class _CommandPadState extends State<CommandPad>
     final cell = _chain.state.currentCell;
     if (cell == null) return;
 
-    _chain.register(cell);
-    HapticFeedback.mediumImpact();
-    _hold.reset(); // hide the ring once it's registered
+    if (cell == PadLayout.undoSearchCell) {
+      _chain.undo();
+      HapticFeedback.mediumImpact();
+      if (_chain.state.chain.isNotEmpty) {
+        // keep removing, faster after the first
+        _hold
+          ..duration = widget.undoRepeat
+          ..forward(from: 0);
+        return;
+      }
+    } else {
+      _chain.register(cell);
+      HapticFeedback.mediumImpact();
+    }
+    _hold.reset(); // hide the ring
   }
 
   void _onDragEnd() {
@@ -121,6 +152,7 @@ class _CommandPadState extends State<CommandPad>
                   onSearch: widget.onSearch,
                   revealed: _revealed,
                   holdProgress: _hold,
+                  button: _button,
                 ),
               ),
               Positioned(
@@ -128,7 +160,7 @@ class _CommandPadState extends State<CommandPad>
                 top: home.dy - GestureFab.size / 2,
                 child: GestureFab(
                   onPressed: widget.onTap,
-                  onDragStart: _onDragStart,
+                  onDragStart: () => _onDragStart(layout),
                   onDragUpdate: (offset) => _onDragUpdate(offset, layout),
                   onDragEnd: _onDragEnd,
                 ),
