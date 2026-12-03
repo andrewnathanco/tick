@@ -1,7 +1,7 @@
-import 'package:tick/data/store_repository.dart';
+import 'package:tick/data/vault_repository.dart';
 import 'package:tick/data/task_list_format.dart';
 
-/// A list in the store: its file and display name.
+/// A list in the vault: its file and display name.
 class ListRef {
   const ListRef({required this.path, required this.name});
 
@@ -37,12 +37,12 @@ class ListItemChanged implements Exception {
   String toString() => 'ListItemChanged: $item in $path';
 }
 
-/// The store's lists: the Inbox, where quick capture goes, and named lists
+/// The vault's lists: the Inbox, where quick capture goes, and named lists
 /// in the `Lists` folder. Each is a markdown file of tasks.
 class ListsRepository {
-  ListsRepository(this._store);
+  ListsRepository(this._vault);
 
-  final StoreRepository _store;
+  final VaultRepository _vault;
 
   static const inboxPath = 'Inbox.md';
   static const listsFolder = 'Lists';
@@ -61,7 +61,7 @@ class ListsRepository {
   /// `Lists` folder, sorted by name ignoring case.
   Future<List<ListRef>> lists() async {
     final named = [
-      for (final path in await _store.list(listsFolder))
+      for (final path in await _vault.list(listsFolder))
         if (path.toLowerCase().endsWith('.md'))
           ListRef(path: path, name: _nameOf(path)),
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -71,8 +71,8 @@ class ListsRepository {
 
   /// The list at [path], or an empty list if its file doesn't exist yet.
   Future<TaskList> read(String path) async {
-    if (!await _store.exists(path)) return TaskList.empty();
-    return TaskList.parse(await _store.read(path));
+    if (!await _vault.exists(path)) return TaskList.empty();
+    return TaskList.parse(await _vault.read(path));
   }
 
   /// Adds [text] to the bottom of the list at [path], creating the file if
@@ -120,14 +120,14 @@ class ListsRepository {
     }
 
     final ref = ListRef(path: '$listsFolder/$clean.md', name: clean);
-    await _store.write(ref.path, '');
+    await _vault.write(ref.path, '');
     return ref;
   });
 
   Future<TaskList> _update(String path, TaskList Function(TaskList) change) =>
       _serialized(() async {
         final updated = change(await read(path));
-        await _store.write(path, updated.toMarkdown());
+        await _vault.write(path, updated.toMarkdown());
         return updated;
       });
 

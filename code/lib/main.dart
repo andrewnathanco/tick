@@ -6,26 +6,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tick/app/app.dart';
 import 'package:tick/app/app_cubit.dart';
-import 'package:tick/data/stores_repository.dart';
+import 'package:tick/data/vaults_repository.dart';
 
-/// The store created on first launch.
-const _defaultStoreName = 'Personal';
+/// The vault created on first launch.
+const _defaultVaultName = 'Personal';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   final documents = await getApplicationDocumentsDirectory();
-  final stores = StoresRepository(Directory('${documents.path}/Stores'));
+  final vaults = VaultsRepository(Directory('${documents.path}/Vaults'));
 
-  // first launch: create a store; with only one store, open it straight away
-  var all = await stores.list();
-  if (all.isEmpty) all = [await stores.create(_defaultStoreName)];
+  // first launch: create a vault; with only one vault, open it straight away
+  var all = await vaults.list();
+  if (all.isEmpty) all = [await vaults.create(_defaultVaultName)];
   final initial = all.length == 1 ? all.single : null;
 
   runApp(
     RepositoryProvider.value(
-      value: stores,
+      value: vaults,
       child: BlocProvider(
         create: (_) => AppCubit(initial),
         child: const TickApp(),

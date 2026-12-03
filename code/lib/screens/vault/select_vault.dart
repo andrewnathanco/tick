@@ -2,38 +2,38 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
 import 'package:tick/components/app_button.dart';
-import 'package:tick/data/stores_repository.dart';
-import 'package:tick/models/store.dart';
-import 'package:tick/screens/store/create_store_sheet.dart';
-import 'package:tick/screens/store/cubit/stores_cubit.dart';
-import 'package:tick/screens/store/store_list.dart';
+import 'package:tick/data/vaults_repository.dart';
+import 'package:tick/models/vault.dart';
+import 'package:tick/screens/vault/create_vault_sheet.dart';
+import 'package:tick/screens/vault/cubit/vaults_cubit.dart';
+import 'package:tick/screens/vault/vault_list.dart';
 
-class StoreScreen extends StatelessWidget {
+class VaultScreen extends StatelessWidget {
   const new({super.key});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) =>
-          StoresCubit(context.read<StoresRepository>())..load(),
-      child: const _StoreView(),
+          VaultsCubit(context.read<VaultsRepository>())..load(),
+      child: const _VaultView(),
     );
   }
 }
 
-class _StoreView extends StatelessWidget {
-  const _StoreView();
+class _VaultView extends StatelessWidget {
+  const _VaultView();
 
   Future<void> _create(BuildContext context) async {
-    final stores = context.read<StoresCubit>();
+    final vaults = context.read<VaultsCubit>();
     final app = context.read<AppCubit>();
     final messenger = ScaffoldMessenger.of(context);
 
-    final name = await showCreateStoreSheet(context);
+    final name = await showCreateVaultSheet(context);
     if (name == null) return;
 
     try {
-      app.selectStore(await stores.create(name));
+      app.selectVault(await vaults.create(name));
     } on ArgumentError catch (error) {
       messenger.showSnackBar(
         SnackBar(content: Text('Couldn\'t create "$name": ${error.message}')),
@@ -52,21 +52,21 @@ class _StoreView extends StatelessWidget {
             spacing: 16,
             children: [
               Text(
-                "Manage store",
+                "Manage vault",
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               Expanded(
-                child: BlocBuilder<StoresCubit, List<Store>?>(
-                  builder: (context, stores) => stores == null
+                child: BlocBuilder<VaultsCubit, List<Vault>?>(
+                  builder: (context, vaults) => vaults == null
                       ? const Center(child: CircularProgressIndicator())
-                      : StoreList(
-                          stores: stores,
-                          onSelected: context.read<AppCubit>().selectStore,
+                      : VaultList(
+                          vaults: vaults,
+                          onSelected: context.read<AppCubit>().selectVault,
                         ),
                 ),
               ),
               AppButton(
-                label: "Create New Store",
+                label: "Create New Vault",
                 fullWidth: true,
                 onPressed: () => _create(context),
               ),

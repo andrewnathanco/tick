@@ -1,19 +1,19 @@
 import 'dart:io';
 
-import 'package:tick/data/store_repository.dart';
+import 'package:tick/data/vault_repository.dart';
 
-/// A store kept in a folder on the device.
-class LocalStoreRepository implements StoreRepository {
-  LocalStoreRepository(this.root);
+/// A vault kept in a folder on the device.
+class LocalVaultRepository implements VaultRepository {
+  LocalVaultRepository(this.root);
 
-  /// The store's folder.
+  /// The vault's folder.
   final Directory root;
 
-  File _file(String path) => File('${root.path}/${normalizeStorePath(path)}');
+  File _file(String path) => File('${root.path}/${normalizeVaultPath(path)}');
 
   @override
   Future<List<String>> list([String folder = '']) async {
-    final relative = normalizeStorePath(folder, allowEmpty: true);
+    final relative = normalizeVaultPath(folder, allowEmpty: true);
     final dir = Directory(
       relative.isEmpty ? root.path : '${root.path}/$relative',
     );
@@ -38,7 +38,7 @@ class LocalStoreRepository implements StoreRepository {
     try {
       return await file.readAsString();
     } on PathNotFoundException {
-      throw StoreFileNotFound(normalizeStorePath(path));
+      throw VaultFileNotFound(normalizeVaultPath(path));
     }
   }
 

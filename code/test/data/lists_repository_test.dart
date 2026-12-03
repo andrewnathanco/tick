@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tick/data/in_memory_store_repository.dart';
+import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
 
 void main() {
-  late InMemoryStoreRepository store;
+  late InMemoryVaultRepository vault;
   late ListsRepository lists;
 
   void given(Map<String, String> files) {
-    store = InMemoryStoreRepository(files);
-    lists = ListsRepository(store);
+    vault = InMemoryVaultRepository(files);
+    lists = ListsRepository(vault);
   }
 
   setUp(() => given({}));
@@ -58,14 +58,14 @@ void main() {
   group('addItem', () {
     test('creates the file for the first item', () async {
       await lists.addItem('Inbox.md', 'milk');
-      expect(store.files['Inbox.md'], '- [ ] milk\n');
+      expect(vault.files['Inbox.md'], '- [ ] milk\n');
     });
 
     test('adds to the bottom and returns the updated list', () async {
       given({'Inbox.md': '- [ ] milk\n'});
       final updated = await lists.addItem('Inbox.md', 'eggs');
       expect(updated.items, const [TaskItem('milk'), TaskItem('eggs')]);
-      expect(store.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
+      expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
     });
 
     test('keeps quick successive adds in order without losing any', () async {
@@ -82,7 +82,7 @@ void main() {
         lists.addItem('Inbox.md', '  '),
         throwsA(isA<ArgumentError>()),
       );
-      expect(store.files, isEmpty);
+      expect(vault.files, isEmpty);
     });
   });
 
@@ -90,14 +90,14 @@ void main() {
     test('checks the item at the index', () async {
       given({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
       await lists.setDone('Inbox.md', 1, const TaskItem('eggs'), true);
-      expect(store.files['Inbox.md'], '- [ ] milk\n- [x] eggs\n');
+      expect(vault.files['Inbox.md'], '- [ ] milk\n- [x] eggs\n');
     });
 
     test('finds the item if the file changed and it moved', () async {
       given({'Inbox.md': '- [ ] new\n- [ ] milk\n- [ ] eggs\n'});
       // the caller saw eggs at index 1, before "new" was added elsewhere
       await lists.setDone('Inbox.md', 1, const TaskItem('eggs'), true);
-      expect(store.files['Inbox.md'], '- [ ] new\n- [ ] milk\n- [x] eggs\n');
+      expect(vault.files['Inbox.md'], '- [ ] new\n- [ ] milk\n- [x] eggs\n');
     });
 
     test('throws ListItemChanged if the item is gone', () async {
@@ -106,7 +106,7 @@ void main() {
         lists.setDone('Inbox.md', 0, const TaskItem('eggs'), true),
         throwsA(isA<ListItemChanged>()),
       );
-      expect(store.files['Inbox.md'], '- [ ] milk\n'); // unchanged
+      expect(vault.files['Inbox.md'], '- [ ] milk\n'); // unchanged
     });
 
     test('a failed change does not block later ones', () async {
@@ -116,7 +116,7 @@ void main() {
         throwsA(isA<ListItemChanged>()),
       );
       await lists.addItem('Inbox.md', 'eggs');
-      expect(store.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
+      expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
     });
   });
 
@@ -124,7 +124,7 @@ void main() {
     test('removes the item', () async {
       given({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
       await lists.removeItem('Inbox.md', 0, const TaskItem('milk'));
-      expect(store.files['Inbox.md'], '- [ ] eggs\n');
+      expect(vault.files['Inbox.md'], '- [ ] eggs\n');
     });
 
     test('throws ListItemChanged if the item is gone', () async {
@@ -140,7 +140,7 @@ void main() {
     test('creates an empty file in Lists', () async {
       final ref = await lists.createList(' Groceries ');
       expect(ref, const ListRef(path: 'Lists/Groceries.md', name: 'Groceries'));
-      expect(store.files['Lists/Groceries.md'], '');
+      expect(vault.files['Lists/Groceries.md'], '');
     });
 
     test('rejects a name that is already used, ignoring case', () async {

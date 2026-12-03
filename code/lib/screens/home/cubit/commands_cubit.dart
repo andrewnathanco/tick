@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/models/command.dart';
 
-/// The open store's commands.
+/// The open vault's commands.
 class CommandsCubit extends Cubit<List<Command>> {
   CommandsCubit([List<Command>? commands]) : super(commands ?? sampleCommands);
 
@@ -43,7 +43,7 @@ class CommandsCubit extends Cubit<List<Command>> {
   }
 }
 
-/// Hard-coded until commands are saved per store. Chains assume the 5-row
+/// Hard-coded until commands are saved per vault. Chains assume the 5-row
 /// grid, where 9, 10 and 11 are the dots just above the button.
 const sampleCommands = [
   Command(id: 'up', name: 'Sample: up', chain: [10, 7]),

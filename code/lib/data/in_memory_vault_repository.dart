@@ -1,11 +1,11 @@
-import 'package:tick/data/store_repository.dart';
+import 'package:tick/data/vault_repository.dart';
 
-/// A store kept in memory, for tests and previews.
-class InMemoryStoreRepository implements StoreRepository {
-  InMemoryStoreRepository([Map<String, String> files = const {}])
+/// A vault kept in memory, for tests and previews.
+class InMemoryVaultRepository implements VaultRepository {
+  InMemoryVaultRepository([Map<String, String> files = const {}])
     : _files = {
         for (final entry in files.entries)
-          normalizeStorePath(entry.key): entry.value,
+          normalizeVaultPath(entry.key): entry.value,
       };
 
   final Map<String, String> _files;
@@ -15,7 +15,7 @@ class InMemoryStoreRepository implements StoreRepository {
 
   @override
   Future<List<String>> list([String folder = '']) async {
-    final prefix = normalizeStorePath(folder, allowEmpty: true);
+    final prefix = normalizeVaultPath(folder, allowEmpty: true);
     return [
       for (final path in _files.keys)
         if (_isDirectlyIn(path, prefix) && !_name(path).startsWith('.')) path,
@@ -24,24 +24,24 @@ class InMemoryStoreRepository implements StoreRepository {
 
   @override
   Future<bool> exists(String path) async =>
-      _files.containsKey(normalizeStorePath(path));
+      _files.containsKey(normalizeVaultPath(path));
 
   @override
   Future<String> read(String path) async {
-    final key = normalizeStorePath(path);
+    final key = normalizeVaultPath(path);
     final contents = _files[key];
-    if (contents == null) throw StoreFileNotFound(key);
+    if (contents == null) throw VaultFileNotFound(key);
     return contents;
   }
 
   @override
   Future<void> write(String path, String contents) async {
-    _files[normalizeStorePath(path)] = contents;
+    _files[normalizeVaultPath(path)] = contents;
   }
 
   @override
   Future<void> delete(String path) async {
-    _files.remove(normalizeStorePath(path));
+    _files.remove(normalizeVaultPath(path));
   }
 
   static bool _isDirectlyIn(String path, String folder) {

@@ -13,7 +13,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // created here so each store (each HomeScreen) gets its own commands
+  // created here so each vault (each HomeScreen) gets its own commands
   final _commands = CommandsCubit();
 
   @override

@@ -1,13 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:tick/models/store.dart';
+import 'package:tick/models/vault.dart';
 
 part 'app_state.dart';
 
 class AppCubit extends Cubit<AppState> {
-  /// Starts with [store] open, or the store picker when null.
-  AppCubit([Store? store]) : super(AppState(store: store));
+  /// Starts with [vault] open, or the vault picker when null.
+  AppCubit([Vault? vault]) : super(AppState(vault: vault));
 
-  void selectStore(Store store) => emit(AppState(store: store));
+  void selectVault(Vault vault) => emit(AppState(vault: vault));
 
-  void clearStore() => emit(const AppState());
+  void clearVault() => emit(const AppState());
 }

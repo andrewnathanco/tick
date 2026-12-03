@@ -1,0 +1,69 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tick/data/vaults_repository.dart';
+import 'package:tick/models/vault.dart';
+
+void main() {
+  late Directory temp;
+  late VaultsRepository vaults;
+
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('tick_vaults_test');
+    vaults = VaultsRepository(Directory('${temp.path}/Vaults'));
+  });
+  tearDown(() => temp.delete(recursive: true));
+
+  List<String> names(List<Vault> list) => [for (final s in list) s.name];
+
+  test('lists nothing before any vault exists', () async {
+    expect(await vaults.list(), isEmpty);
+  });
+
+  test('creates a vault folder with an empty Inbox', () async {
+    final vault = await vaults.create(' Personal ');
+    expect(vault.id, 'Personal');
+    expect(vault.name, 'Personal');
+    expect(
+      File('${temp.path}/Vaults/Personal/Inbox.md').readAsStringSync(),
+      '',
+    );
+  });
+
+  test('lists vault folders by name, ignoring case', () async {
+    await vaults.create('work');
+    await vaults.create('Personal');
+    await vaults.create('Recipes');
+    expect(names(await vaults.list()), ['Personal', 'Recipes', 'work']);
+  });
+
+  test('leaves out hidden folders and loose files', () async {
+    await vaults.create('Personal');
+    Directory('${temp.path}/Vaults/.trash').createSync();
+    File('${temp.path}/Vaults/notes.md').writeAsStringSync('');
+    expect(names(await vaults.list()), ['Personal']);
+  });
+
+  test('rejects a name already used, ignoring case', () async {
+    await vaults.create('Personal');
+    await expectLater(vaults.create('personal'), throwsA(isA<ArgumentError>()));
+  });
+
+  test('rejects empty, hidden and path-like names', () async {
+    for (final name in ['', '  ', '.hidden', 'a/b', r'a\b']) {
+      await expectLater(
+        vaults.create(name),
+        throwsA(isA<ArgumentError>()),
+        reason: 'name "$name"',
+      );
+    }
+  });
+
+  test('gives access to a vault\'s files', () async {
+    final vault = await vaults.create('Personal');
+    final files = vaults.filesOf(vault);
+    await files.write('Lists/Groceries.md', '- [ ] milk\n');
+    expect(await files.list(), ['Inbox.md']);
+    expect(await files.read('Lists/Groceries.md'), '- [ ] milk\n');
+  });
+}

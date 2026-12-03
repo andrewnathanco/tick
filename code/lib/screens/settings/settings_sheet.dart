@@ -17,15 +17,15 @@ class SettingsSheet extends StatelessWidget {
     return Column(
       children: [
         SettingsSection(
-          title: 'Store',
+          title: 'Vault',
           children: [
             SettingsTile(
               icon: Icons.swap_horiz,
-              label: 'Switch store',
+              label: 'Switch vault',
               onTap: () {
                 final app = context.read<AppCubit>();
                 Navigator.of(context).pop(); // close the sheet
-                app.clearStore(); // back to the store picker
+                app.clearVault(); // back to the vault picker
               },
             ),
           ],

@@ -1,10 +1,10 @@
-/// Reads and writes the files of one store.
+/// Reads and writes the files of one vault.
 ///
-/// Paths are relative to the store's folder and use `/`, e.g. `Inbox.md` or
-/// `Lists/Groceries.md`. Implementations: [LocalStoreRepository] for a folder
-/// on the device, [InMemoryStoreRepository] for tests. iCloud and Android
+/// Paths are relative to the vault's folder and use `/`, e.g. `Inbox.md` or
+/// `Lists/Groceries.md`. Implementations: [LocalVaultRepository] for a folder
+/// on the device, [InMemoryVaultRepository] for tests. iCloud and Android
 /// folder access will be further implementations.
-abstract interface class StoreRepository {
+abstract interface class VaultRepository {
   /// Paths of the files directly in [folder] (not in subfolders), sorted.
   /// Hidden files (names starting with `.`) are left out. An empty list if
   /// the folder doesn't exist.
@@ -12,7 +12,7 @@ abstract interface class StoreRepository {
 
   Future<bool> exists(String path);
 
-  /// The contents of [path]. Throws [StoreFileNotFound] if there's no file.
+  /// The contents of [path]. Throws [VaultFileNotFound] if there's no file.
   Future<String> read(String path);
 
   /// Replaces the contents of [path], creating the file and its folders if
@@ -23,27 +23,27 @@ abstract interface class StoreRepository {
   Future<void> delete(String path);
 }
 
-class StoreFileNotFound implements Exception {
-  const StoreFileNotFound(this.path);
+class VaultFileNotFound implements Exception {
+  const VaultFileNotFound(this.path);
 
   final String path;
 
   @override
-  String toString() => 'StoreFileNotFound: $path';
+  String toString() => 'VaultFileNotFound: $path';
 }
 
-/// Checks that [path] is a relative path inside the store, and returns it
+/// Checks that [path] is a relative path inside the vault, and returns it
 /// with any leading or trailing `/` removed.
 ///
 /// Throws [ArgumentError] for an empty path, an absolute path, or one that
-/// uses `..` to leave the store.
-String normalizeStorePath(String path, {bool allowEmpty = false}) {
+/// uses `..` to leave the vault.
+String normalizeVaultPath(String path, {bool allowEmpty = false}) {
   if (path.startsWith('/') || path.contains('\\')) {
     throw ArgumentError.value(path, 'path', 'must be relative and use /');
   }
   final parts = path.split('/').where((part) => part.isNotEmpty).toList();
   if (parts.any((part) => part == '..' || part == '.')) {
-    throw ArgumentError.value(path, 'path', 'must stay inside the store');
+    throw ArgumentError.value(path, 'path', 'must stay inside the vault');
   }
   if (parts.isEmpty && !allowEmpty) {
     throw ArgumentError.value(path, 'path', 'must not be empty');

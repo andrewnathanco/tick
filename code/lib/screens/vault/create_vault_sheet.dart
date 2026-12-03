@@ -2,18 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/components/app_button.dart';
 import 'package:tick/components/app_sheet.dart';
 
-/// Asks for a new store's name. Returns it, or null if dismissed.
-Future<String?> showCreateStoreSheet(BuildContext context) =>
-    showAppSheet(context, title: 'New store', child: const _CreateStoreForm());
+/// Asks for a new vault's name. Returns it, or null if dismissed.
+Future<String?> showCreateVaultSheet(BuildContext context) =>
+    showAppSheet(context, title: 'New vault', child: const _CreateVaultForm());
 
-class _CreateStoreForm extends StatefulWidget {
-  const _CreateStoreForm();
+class _CreateVaultForm extends StatefulWidget {
+  const _CreateVaultForm();
 
   @override
-  State<_CreateStoreForm> createState() => _CreateStoreFormState();
+  State<_CreateVaultForm> createState() => _CreateVaultFormState();
 }
 
-class _CreateStoreFormState extends State<_CreateStoreForm> {
+class _CreateVaultFormState extends State<_CreateVaultForm> {
   final _name = TextEditingController();
 
   @override
