@@ -53,6 +53,23 @@ class VaultsRepository {
     return vault;
   }
 
+  /// Permanently deletes [vault]'s folder and everything in it. Does nothing
+  /// if it doesn't exist.
+  ///
+  /// Throws [ArgumentError] if the vault's id isn't a plain folder name, so a
+  /// bad id can never delete anything outside its own folder.
+  Future<void> delete(Vault vault) async {
+    final id = vault.id;
+    if (id.trim().isEmpty ||
+        id.startsWith('.') ||
+        id.contains('/') ||
+        id.contains(r'\')) {
+      throw ArgumentError.value(id, 'vault.id', 'is not a vault folder');
+    }
+    final folder = Directory('${root.path}/$id');
+    if (await folder.exists()) await folder.delete(recursive: true);
+  }
+
   /// Access to [vault]'s files.
   VaultRepository filesOf(Vault vault) =>
       LocalVaultRepository(Directory('${root.path}/${vault.id}'));

@@ -59,6 +59,35 @@ void main() {
     }
   });
 
+  group('delete', () {
+    test('removes the vault folder and everything in it', () async {
+      final vault = await vaults.create('Personal');
+      await vaults.filesOf(vault).write('Lists/Groceries.md', '- [ ] milk\n');
+      await vaults.create('Work');
+
+      await vaults.delete(vault);
+
+      expect(Directory('${temp.path}/Vaults/Personal').existsSync(), isFalse);
+      expect(names(await vaults.list()), ['Work']);
+    });
+
+    test('does nothing for a vault that is already gone', () async {
+      await vaults.delete(const Vault(id: 'Missing', name: 'Missing'));
+    });
+
+    test('refuses ids that could reach outside the vault folder', () async {
+      final outside = File('${temp.path}/keep.md')..writeAsStringSync('x');
+      for (final id in ['', ' ', '..', '.', '../Vaults', 'a/b', r'a\b']) {
+        await expectLater(
+          vaults.delete(Vault(id: id, name: id)),
+          throwsA(isA<ArgumentError>()),
+          reason: 'id "$id"',
+        );
+      }
+      expect(outside.existsSync(), isTrue);
+    });
+  });
+
   test('gives access to a vault\'s files', () async {
     final vault = await vaults.create('Personal');
     final files = vaults.filesOf(vault);

@@ -1,8 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
+import 'package:tick/screens/list/cubit/list_cubit.dart';
+import 'package:tick/screens/list/task_list_view.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,8 +19,14 @@ class _HomeScreenState extends State<HomeScreen> {
   // created here so each vault (each HomeScreen) gets its own commands
   final _commands = CommandsCubit();
 
+  late final _inbox = ListCubit(
+    context.read<ListsRepository>(),
+    ListsRepository.inboxPath,
+  )..load();
+
   @override
   void dispose() {
+    _inbox.close();
     _commands.close();
     super.dispose();
   }
@@ -55,14 +64,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider.value(
-      value: _commands,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: _commands),
+        BlocProvider.value(value: _inbox),
+      ],
       child: Scaffold(
         body: SafeArea(
           child: CommandPad(
             onTap: () {},
             onResult: _onResult,
             nextDots: _commands.nextDots,
+            child: const TaskListView(
+              title: 'Inbox',
+              // keep the last items clear of the pad's bottom row
+              padding: EdgeInsets.only(bottom: 160),
+            ),
           ),
         ),
       ),

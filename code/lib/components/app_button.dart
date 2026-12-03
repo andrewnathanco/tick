@@ -1,6 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-enum AppButtonVariant { primary, secondary, text }
+enum AppButtonVariant {
+  primary,
+  secondary,
+  text,
+
+  /// For actions that can't be undone, such as deleting: filled in the
+  /// theme's error color.
+  destructive,
+}
 
 /// The shared button used across the app.
 class AppButton extends StatelessWidget {
@@ -52,6 +60,14 @@ class AppButton extends StatelessWidget {
         child: child,
       ),
       AppButtonVariant.text => TextButton(onPressed: action, child: child),
+      AppButtonVariant.destructive => FilledButton(
+        onPressed: action,
+        style: FilledButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          foregroundColor: Theme.of(context).colorScheme.onError,
+        ),
+        child: child,
+      ),
     };
 
     return fullWidth ? SizedBox(width: double.infinity, child: button) : button;

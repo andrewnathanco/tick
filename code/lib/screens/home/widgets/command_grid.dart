@@ -109,29 +109,32 @@ class CommandGrid extends StatelessWidget {
             for (var cell = 0; cell < PadLayout.dotCount; cell++)
               _cell(
                 cell,
-                _fade(
-                  // dots that can't come next are faded
-                  AnimatedOpacity(
-                    opacity:
-                        registered.contains(cell) || cubit.canRegister(cell)
-                        ? 1
-                        : 0.4,
-                    duration: _duration,
-                    child: AnimatedContainer(
+                // dots never take taps, so the content behind stays usable
+                IgnorePointer(
+                  child: _fade(
+                    // dots that can't come next are faded
+                    AnimatedOpacity(
+                      opacity:
+                          registered.contains(cell) || cubit.canRegister(cell)
+                          ? 1
+                          : 0.4,
                       duration: _duration,
-                      width: _dotSize(
-                        cell == current,
-                        registered.contains(cell),
-                      ),
-                      height: _dotSize(
-                        cell == current,
-                        registered.contains(cell),
-                      ),
-                      decoration: BoxDecoration(
-                        color: cell == current || registered.contains(cell)
-                            ? colors.primary
-                            : colors.outlineVariant,
-                        shape: BoxShape.circle,
+                      child: AnimatedContainer(
+                        duration: _duration,
+                        width: _dotSize(
+                          cell == current,
+                          registered.contains(cell),
+                        ),
+                        height: _dotSize(
+                          cell == current,
+                          registered.contains(cell),
+                        ),
+                        decoration: BoxDecoration(
+                          color: cell == current || registered.contains(cell)
+                              ? colors.primary
+                              : colors.outlineVariant,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
                   ),
@@ -257,15 +260,17 @@ class CommandGrid extends StatelessWidget {
             // cancel: hidden under the button until it's dragged away
             _cell(
               PadLayout.homeCell,
-              _fade(
-                Container(
-                  width: GestureFab.size - closeIconShrink,
-                  height: GestureFab.size - closeIconShrink,
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest,
-                    shape: BoxShape.circle,
+              IgnorePointer(
+                child: _fade(
+                  Container(
+                    width: GestureFab.size - closeIconShrink,
+                    height: GestureFab.size - closeIconShrink,
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHighest,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.close, color: colors.onSurfaceVariant),
                   ),
-                  child: Icon(Icons.close, color: colors.onSurfaceVariant),
                 ),
               ),
             ),

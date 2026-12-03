@@ -55,6 +55,7 @@ class SettingsTile extends StatelessWidget {
     required this.label,
     this.onTap,
     this.trailing,
+    this.destructive = false,
   });
 
   final IconData icon;
@@ -64,14 +65,21 @@ class SettingsTile extends StatelessWidget {
   /// Shown on the right. Defaults to a chevron.
   final Widget? trailing;
 
+  /// Shows the icon and label in the theme's error color, for actions that
+  /// can't be undone.
+  final bool destructive;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: colors.onSurface),
-      title: Text(label),
+      leading: Icon(icon, color: destructive ? colors.error : colors.onSurface),
+      title: Text(
+        label,
+        style: destructive ? TextStyle(color: colors.error) : null,
+      ),
       trailing:
           trailing ?? Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
       onTap: onTap,
