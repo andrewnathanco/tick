@@ -4,7 +4,8 @@ import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
-/// Draws the command pad's cells: 15 chain dots, then undo, X and settings.
+/// Draws the command pad's cells: 15 chain dots, then search (undo once a
+/// chain has started), X and settings.
 class CommandGrid extends StatelessWidget {
   const CommandGrid({
     super.key,
@@ -12,6 +13,7 @@ class CommandGrid extends StatelessWidget {
     required this.onSettings,
     required this.onSearch,
     required this.revealed,
+    required this.holdProgress,
   });
 
   final PadLayout layout;
@@ -22,7 +24,10 @@ class CommandGrid extends StatelessWidget {
   /// until then.
   final bool revealed;
 
-  static const _duration = Duration(milliseconds: 150);
+  /// How far the hold on the current dot has got, from 0 to 1.
+  final Animation<double> holdProgress;
+
+  static const _duration = Duration(milliseconds: 100);
   static const closeIconShrink = 25;
 
   @override
@@ -31,9 +36,13 @@ class CommandGrid extends StatelessWidget {
 
     return BlocBuilder<ChainCubit, ChainState>(
       buildWhen: (previous, current) =>
-          previous.currentCell != current.currentCell,
+          previous.currentCell != current.currentCell ||
+          previous.chain != current.chain,
       builder: (context, state) {
         final current = state.currentCell;
+        final registered = state.chain.toSet();
+        final chainStarted = state.chain.isNotEmpty;
+        final cubit = context.read<ChainCubit>();
 
         return Stack(
           children: [
@@ -62,30 +71,71 @@ class CommandGrid extends StatelessWidget {
               _cell(
                 cell,
                 _fade(
-                  AnimatedContainer(
+                  // dots that can't come next are faded
+                  AnimatedOpacity(
+                    opacity:
+                        registered.contains(cell) || cubit.canRegister(cell)
+                        ? 1
+                        : 0.4,
                     duration: _duration,
-                    width: cell == current ? 20 : 12,
-                    height: cell == current ? 20 : 12,
-                    decoration: BoxDecoration(
-                      color: cell == current
-                          ? colors.primary
-                          : colors.outlineVariant,
-                      shape: BoxShape.circle,
+                    child: AnimatedContainer(
+                      duration: _duration,
+                      width: _dotSize(
+                        cell == current,
+                        registered.contains(cell),
+                      ),
+                      height: _dotSize(
+                        cell == current,
+                        registered.contains(cell),
+                      ),
+                      decoration: BoxDecoration(
+                        color: cell == current || registered.contains(cell)
+                            ? colors.primary
+                            : colors.outlineVariant,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                 ),
               ),
 
-            // undo stays visible at rest
+            // the hold ring on the current dot
+            if (current != null && current < PadLayout.dotCount)
+              _cell(
+                current,
+                IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: holdProgress,
+                    builder: (context, _) => holdProgress.value == 0
+                        ? const SizedBox()
+                        : SizedBox.square(
+                            dimension: 44,
+                            child: CircularProgressIndicator(
+                              value: holdProgress.value,
+                              strokeWidth: 3,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+
+            // search stays visible at rest, and becomes undo once a chain
+            // has started
             _cell(
               PadLayout.undoSearchCell,
               IconButton(
-                tooltip: 'Search',
-                icon: const Icon(Icons.search),
+                tooltip: chainStarted ? 'Undo' : 'Search',
+                icon: AnimatedSwitcher(
+                  duration: _duration,
+                  child: Icon(
+                    chainStarted ? Icons.undo : Icons.search,
+                    key: ValueKey(chainStarted),
+                  ),
+                ),
                 color: current == PadLayout.undoSearchCell
                     ? colors.primary
                     : null,
-                onPressed: onSettings,
+                onPressed: onSearch,
               ),
             ),
 
@@ -121,6 +171,12 @@ class CommandGrid extends StatelessWidget {
         );
       },
     );
+  }
+
+  static double _dotSize(bool isCurrent, bool isRegistered) {
+    if (isCurrent) return 20;
+    if (isRegistered) return 16;
+    return 12;
   }
 
   Widget _fade(Widget child) => AnimatedOpacity(

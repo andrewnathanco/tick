@@ -13,11 +13,18 @@ class ChainCubit extends Cubit<ChainState> {
     emit(ChainState(chain: state.chain, currentCell: cell));
   }
 
-  /// Adds [cell] to the chain. Only dots count, and not the same dot twice
-  /// in a row.
+  /// Whether [cell] can be registered next: a dot that neighbors the last
+  /// registered dot (diagonals included), or, for the first dot, one that
+  /// neighbors the button's home.
+  bool canRegister(int cell) {
+    if (cell < 0 || cell >= PadLayout.dotCount) return false;
+    final from = state.chain.isEmpty ? PadLayout.homeCell : state.chain.last;
+    return PadLayout.areNeighbors(from, cell);
+  }
+
+  /// Adds [cell] to the chain, if [canRegister] allows it.
   void register(int cell) {
-    if (cell < 0 || cell >= PadLayout.dotCount) return;
-    if (state.chain.isNotEmpty && state.chain.last == cell) return;
+    if (!canRegister(cell)) return;
     emit(
       ChainState(chain: [...state.chain, cell], currentCell: state.currentCell),
     );

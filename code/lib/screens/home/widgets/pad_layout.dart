@@ -54,6 +54,13 @@ class PadLayout {
   Offset cellCenter(int row, int column) =>
       origin + Offset(cellSide * (column + 0.5), cellSide * (row + 0.5));
 
+  /// Whether [a] and [b] are different cells that touch, diagonals included.
+  static bool areNeighbors(int a, int b) {
+    final rowGap = (a ~/ columns - b ~/ columns).abs();
+    final columnGap = (a % columns - b % columns).abs();
+    return a != b && rowGap <= 1 && columnGap <= 1;
+  }
+
   Offset centerOf(int cell) => cellCenter(cell ~/ columns, cell % columns);
 
   /// The button's resting place: the bottom-center cell, over the X.

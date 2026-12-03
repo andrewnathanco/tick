@@ -14,6 +14,7 @@ class CommandPad extends StatefulWidget {
     required this.onSettings,
     required this.onSearch,
     this.child,
+    this.holdDuration = const Duration(milliseconds: 100),
   });
 
   final VoidCallback onTap;
@@ -24,18 +25,30 @@ class CommandPad extends StatefulWidget {
   /// dragging.
   final Widget? child;
 
+  /// How long the button must stay on a dot to register it.
+  final Duration holdDuration;
+
   @override
   State<CommandPad> createState() => _CommandPadState();
 }
 
-class _CommandPadState extends State<CommandPad> {
+class _CommandPadState extends State<CommandPad>
+    with SingleTickerProviderStateMixin {
   final _chain = ChainCubit();
+
+  /// Fills while the button stays on a dot, and registers it when complete.
+  late final _hold = AnimationController(
+    vsync: this,
+    duration: widget.holdDuration,
+  )..addStatusListener(_onHoldStatus);
+
   bool _revealed = false;
 
   static const _fadeDuration = Duration(milliseconds: 150);
 
   @override
   void dispose() {
+    _hold.dispose();
     _chain.close();
     super.dispose();
   }
@@ -52,10 +65,29 @@ class _CommandPadState extends State<CommandPad> {
 
     if (cell != null) HapticFeedback.selectionClick();
     _chain.enter(cell);
+    _restartHold(cell);
+  }
+
+  /// Starts the hold timer if [cell] is a dot that can be registered next.
+  void _restartHold(int? cell) {
+    _hold.reset();
+    if (cell != null && _chain.canRegister(cell)) _hold.forward();
+  }
+
+  void _onHoldStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    final cell = _chain.state.currentCell;
+    if (cell == null) return;
+
+    _chain.register(cell);
+    HapticFeedback.mediumImpact();
+    _hold.reset(); // hide the ring once it's registered
   }
 
   void _onDragEnd() {
+    debugPrint('Chain: ${_chain.state.chain}');
     setState(() => _revealed = false);
+    _hold.reset();
     _chain.reset();
   }
 
@@ -88,6 +120,7 @@ class _CommandPadState extends State<CommandPad> {
                   onSettings: widget.onSettings,
                   onSearch: widget.onSearch,
                   revealed: _revealed,
+                  holdProgress: _hold,
                 ),
               ),
               Positioned(
