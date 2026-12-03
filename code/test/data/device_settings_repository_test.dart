@@ -51,4 +51,34 @@ void main() {
     await file.writeAsString('{nope');
     expect(await settings.readPadFeel(), const PadFeel());
   });
+
+  group('last vault', () {
+    test('is none without a file, or when not a name', () async {
+      expect(await settings.readLastVault(), isNull);
+      await file.writeAsString('{"lastVault": 3}');
+      expect(await settings.readLastVault(), isNull);
+      await file.writeAsString('{"lastVault": ""}');
+      expect(await settings.readLastVault(), isNull);
+    });
+
+    test('saves and reads back, keeping the pad feel', () async {
+      const feel = PadFeel(hold: Duration(milliseconds: 120));
+      await settings.writePadFeel(feel);
+      await settings.writeLastVault('Work');
+
+      expect(await settings.readLastVault(), 'Work');
+      expect(await settings.readPadFeel(), feel);
+    });
+
+    test('saving both at once keeps both', () async {
+      const feel = PadFeel(hold: Duration(milliseconds: 120));
+      await Future.wait([
+        settings.writePadFeel(feel),
+        settings.writeLastVault('Work'),
+      ]);
+
+      expect(await settings.readLastVault(), 'Work');
+      expect(await settings.readPadFeel(), feel);
+    });
+  });
 }

@@ -8,12 +8,18 @@ import 'package:tick/models/pad_feel.dart';
 /// the app's own folder, outside every vault:
 ///
 /// ```json
-/// {"pad": {"holdMs": 10, "lockInMs": 1000, "openMs": 30}}
+/// {
+///   "pad": {"holdMs": 10, "lockInMs": 1000, "openMs": 30},
+///   "lastVault": "Personal"
+/// }
 /// ```
 class DeviceSettingsRepository {
   DeviceSettingsRepository(this._file);
 
   final File _file;
+
+  /// Saves waiting their turn, so two at once can't lose either's change.
+  Future<void> _saving = Future.value();
 
   /// The saved pad feel. Anything missing, out of range or unreadable falls
   /// back to the default.
@@ -35,13 +41,38 @@ class DeviceSettingsRepository {
   }
 
   /// Saves [feel], keeping any other settings already in the file.
-  Future<void> writePadFeel(PadFeel feel) async {
-    final json = await _readJson()
-      ..['pad'] = {
-        'holdMs': feel.hold.inMilliseconds,
-        'lockInMs': feel.lockIn.inMilliseconds,
-        'openMs': feel.open.inMilliseconds,
+  Future<void> writePadFeel(PadFeel feel) => _update(
+    (json) => json['pad'] = {
+      'holdMs': feel.hold.inMilliseconds,
+      'lockInMs': feel.lockIn.inMilliseconds,
+      'openMs': feel.open.inMilliseconds,
+    },
+  );
+
+  /// The id of the vault open last time, if it was saved.
+  Future<String?> readLastVault() async =>
+      switch ((await _readJson())['lastVault']) {
+        final String id when id.isNotEmpty => id,
+        _ => null,
       };
+
+  /// Saves [id] as the vault to open next launch.
+  Future<void> writeLastVault(String id) =>
+      _update((json) => json['lastVault'] = id);
+
+  /// Reads the file, applies [change], and saves it whole, after any save
+  /// already under way.
+  Future<void> _update(void Function(Map<String, Object?> json) change) {
+    final saved = _saving.catchError((_) {}).then((_) async {
+      final json = await _readJson();
+      change(json);
+      await _write(json);
+    });
+    _saving = saved;
+    return saved;
+  }
+
+  Future<void> _write(Map<String, Object?> json) async {
     await _file.parent.create(recursive: true);
     // written whole, then swapped in, so a crash never leaves half a file
     final temp = File('${_file.path}.tmp');

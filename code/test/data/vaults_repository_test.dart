@@ -95,4 +95,24 @@ void main() {
     expect(await files.list(), ['Inbox.md']);
     expect(await files.read('Lists/Groceries.md'), '- [ ] milk\n');
   });
+
+  group('pickStartVault', () {
+    const personal = Vault(id: 'Personal', name: 'Personal');
+    const work = Vault(id: 'Work', name: 'Work');
+
+    test('opens the vault used last', () {
+      expect(pickStartVault([personal, work], 'Work'), work);
+      expect(pickStartVault([personal], 'Personal'), personal);
+    });
+
+    test('opens the only vault when none is remembered, or it is gone', () {
+      expect(pickStartVault([personal], null), personal);
+      expect(pickStartVault([personal], 'Deleted'), personal);
+    });
+
+    test('asks when there are several and none is remembered', () {
+      expect(pickStartVault([personal, work], null), isNull);
+      expect(pickStartVault([personal, work], 'Deleted'), isNull);
+    });
+  });
 }

@@ -19,18 +19,20 @@ Future<void> main() async {
 
   // this device's settings live in the app's own folder, outside the vaults
   final support = await getApplicationSupportDirectory();
-  final device = DeviceSettingsCubit(
-    DeviceSettingsRepository(File('${support.path}/settings.json')),
+  final deviceSettings = DeviceSettingsRepository(
+    File('${support.path}/settings.json'),
   );
+  final device = DeviceSettingsCubit(deviceSettings);
   await device.load();
 
   final documents = await getApplicationDocumentsDirectory();
   final vaults = VaultsRepository(Directory('${documents.path}/Vaults'));
 
-  // first launch: create a vault; with only one vault, open it straight away
+  // first launch: create a vault. After that, open the vault used last
+  // time, or the only one; with several and none remembered, ask.
   var all = await vaults.list();
   if (all.isEmpty) all = [await vaults.create(_defaultVaultName)];
-  final initial = all.length == 1 ? all.single : null;
+  final initial = pickStartVault(all, await _lastVault(deviceSettings));
 
   runApp(
     RepositoryProvider.value(
@@ -38,10 +40,20 @@ Future<void> main() async {
       child: MultiBlocProvider(
         providers: [
           BlocProvider.value(value: device),
-          BlocProvider(create: (_) => AppCubit(initial)),
+          BlocProvider(
+            create: (_) => AppCubit(vault: initial, device: deviceSettings),
+          ),
         ],
         child: const TickApp(),
       ),
     ),
   );
+}
+
+Future<String?> _lastVault(DeviceSettingsRepository settings) async {
+  try {
+    return await settings.readLastVault();
+  } catch (_) {
+    return null; // unreadable: as if none was remembered
+  }
 }

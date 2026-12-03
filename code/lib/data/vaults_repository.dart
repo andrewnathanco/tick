@@ -5,6 +5,16 @@ import 'package:tick/data/local_vault_repository.dart';
 import 'package:tick/data/vault_repository.dart';
 import 'package:tick/models/vault.dart';
 
+/// The vault to open at launch, from [vaults] (sorted, as from
+/// [VaultsRepository.list]): the one with id [lastId] if it's still there,
+/// else the only vault, else none, to ask.
+Vault? pickStartVault(List<Vault> vaults, String? lastId) {
+  for (final vault in vaults) {
+    if (vault.id == lastId) return vault;
+  }
+  return vaults.length == 1 ? vaults.single : null;
+}
+
 /// The vaults on this device: one folder each, inside [root].
 ///
 /// A vault's id is its folder name, which is also its display name.

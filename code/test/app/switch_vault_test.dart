@@ -35,7 +35,7 @@ void main() {
         child: MultiBlocProvider(
           providers: [
             BlocProvider(create: (_) => fakeDeviceSettings()),
-            BlocProvider(create: (_) => AppCubit(vault)),
+            BlocProvider(create: (_) => AppCubit(vault: vault)),
           ],
           child: const TickApp(),
         ),
