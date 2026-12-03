@@ -64,16 +64,17 @@ class CommandsRepository {
   ) => switch (action) {
     OpenListAction(:final listPath) => {'type': 'openList', 'list': listPath},
     AddToListAction(:final listPath) => {'type': 'addToList', 'list': listPath},
+    CreateListAction() => {'type': 'createList'},
   };
 
   /// Null for a missing or unknown action, so the command still loads.
   static CommandAction? _actionFromJson(Object? json) {
     if (json is! Map) return null;
     final list = json['list'];
-    if (list is! String) return null;
     return switch (json['type']) {
-      'openList' => OpenListAction(list),
-      'addToList' => AddToListAction(list),
+      'openList' when list is String => OpenListAction(list),
+      'addToList' when list is String => AddToListAction(list),
+      'createList' => const CreateListAction(),
       _ => null,
     };
   }

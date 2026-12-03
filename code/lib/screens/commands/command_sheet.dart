@@ -173,8 +173,8 @@ class _CommandFormState extends State<CommandForm> {
             SettingsSection(
               children: [
                 SettingsTile(
-                  icon: actionIcon(_action),
-                  label: describeAction(_action),
+                  icon: _action?.icon ?? Icons.touch_app_outlined,
+                  label: _action?.description ?? 'Choose an action',
                   onTap: _pickAction,
                 ),
               ],

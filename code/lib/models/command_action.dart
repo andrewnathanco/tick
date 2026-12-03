@@ -1,47 +1,23 @@
-/// What a command does when its chain is locked in.
+import 'package:material_ui/material_ui.dart';
+import 'package:tick/models/list_ref.dart';
+
+part 'command_actions/add_to_list_action.dart';
+part 'command_actions/create_list_action.dart';
+part 'command_actions/open_list_action.dart';
+
+/// What a command does when its chain is locked in. Each kind of action is
+/// in its own file under `command_actions/`.
 sealed class CommandAction {
   const CommandAction();
+
+  /// A short description, e.g. "Open Groceries".
+  String get description;
+
+  IconData get icon;
 
   /// The list the action works on, if it uses one.
   String? get listPath;
 
   /// The same action, pointed at [path] instead (after a list is renamed).
   CommandAction withListPath(String path);
-}
-
-/// Shows the list at [listPath] on the home screen.
-class OpenListAction extends CommandAction {
-  const OpenListAction(this.listPath);
-
-  @override
-  final String listPath;
-
-  @override
-  OpenListAction withListPath(String path) => OpenListAction(path);
-
-  @override
-  bool operator ==(Object other) =>
-      other is OpenListAction && other.listPath == listPath;
-
-  @override
-  int get hashCode => Object.hash(OpenListAction, listPath);
-}
-
-/// Opens quick capture for the list at [listPath], without leaving the list
-/// showing.
-class AddToListAction extends CommandAction {
-  const AddToListAction(this.listPath);
-
-  @override
-  final String listPath;
-
-  @override
-  AddToListAction withListPath(String path) => AddToListAction(path);
-
-  @override
-  bool operator ==(Object other) =>
-      other is AddToListAction && other.listPath == listPath;
-
-  @override
-  int get hashCode => Object.hash(AddToListAction, listPath);
 }

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/components/app_sheet.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/models/command.dart';
-import 'package:tick/screens/commands/action_sheet.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/command_symbol_view.dart';
@@ -66,7 +65,7 @@ class _CommandsListState extends State<CommandsList> {
                     trailing: Text(
                       _missing(command)
                           ? 'List missing'
-                          : describeAction(command.action),
+                          : command.action?.description ?? 'No action',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: _missing(command) || command.action == null
                             ? theme.colorScheme.error

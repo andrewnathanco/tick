@@ -232,4 +232,20 @@ void main() {
       const AddToListAction('Lists/Groceries.md'),
     );
   });
+
+  testWidgets('picks the create-list action, which needs no list', (
+    tester,
+  ) async {
+    await openSheet(tester, chain: [10]);
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'New');
+    await tester.pump();
+    await tester.tap(find.text('Choose an action'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create a new list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create command'));
+    await tester.pumpAndSettle();
+
+    expect(commands.state.single.action, const CreateListAction());
+  });
 }

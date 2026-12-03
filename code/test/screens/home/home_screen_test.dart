@@ -112,4 +112,29 @@ void main() {
     expect(find.text('Edit command'), findsOneWidget);
     expect(find.text('Choose an action'), findsOneWidget);
   });
+
+  testWidgets('create list asks for a name and shows the new list', (
+    tester,
+  ) async {
+    await showHome(tester, const CreateListAction());
+    await runCommand(tester);
+    expect(find.text('New list'), findsOneWidget);
+
+    // taken names are flagged before saving
+    await tester.enterText(find.byType(TextField), 'groceries');
+    await tester.pump();
+    expect(
+      find.text('There\'s already a list called "groceries"'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'Books');
+    await tester.pump();
+    await tester.tap(find.text('Create list'));
+    await tester.pumpAndSettle();
+
+    expect(vault.files['Lists/Books.md'], '');
+    expect(find.text('Books'), findsOneWidget); // the title
+    expect(find.text('Created "Books"'), findsOneWidget);
+  });
 }

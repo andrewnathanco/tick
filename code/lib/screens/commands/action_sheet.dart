@@ -16,20 +16,6 @@ Future<CommandAction?> showActionSheet(
   child: _ActionChoices(current: current),
 );
 
-/// A short description of [action], e.g. "Open Groceries".
-String describeAction(CommandAction? action) => switch (action) {
-  null => 'Choose an action',
-  OpenListAction(:final listPath) => 'Open ${ListRef.fromPath(listPath).name}',
-  AddToListAction(:final listPath) =>
-    'Add to ${ListRef.fromPath(listPath).name}',
-};
-
-IconData actionIcon(CommandAction? action) => switch (action) {
-  null => Icons.touch_app_outlined,
-  OpenListAction() => Icons.list_alt,
-  AddToListAction() => Icons.add_task,
-};
-
 class _ActionChoices extends StatelessWidget {
   const _ActionChoices({this.current});
 
@@ -60,16 +46,24 @@ class _ActionChoices extends StatelessWidget {
     return SettingsSection(
       children: [
         SettingsTile(
-          icon: actionIcon(const OpenListAction('')),
-          label: 'Open a list',
+          icon: OpenListAction.kindIcon,
+          label: OpenListAction.label,
           trailing: tick(current is OpenListAction),
           onTap: () => _pickList(context, OpenListAction.new),
         ),
         SettingsTile(
-          icon: actionIcon(const AddToListAction('')),
-          label: 'Add to a list',
+          icon: AddToListAction.kindIcon,
+          label: AddToListAction.label,
           trailing: tick(current is AddToListAction),
           onTap: () => _pickList(context, AddToListAction.new),
+        ),
+        SettingsTile(
+          icon: CreateListAction.kindIcon,
+          label: CreateListAction.label,
+          trailing: current is CreateListAction
+              ? Icon(Icons.check, color: colors.primary)
+              : null,
+          onTap: () => Navigator.of(context).pop(const CreateListAction()),
         ),
       ],
     );

@@ -11,6 +11,7 @@ import 'package:tick/screens/home/widgets/pad_result.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/list/task_list_view.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
+import 'package:tick/screens/list_picker/new_list_sheet.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -58,6 +59,11 @@ class _HomeScreenState extends State<HomeScreen> {
       case AddToListAction(:final listPath):
         final list = await _existing(listPath);
         if (list != null) await _addTo(list);
+      case CreateListAction():
+        final list = await showNewListSheet(context);
+        if (!mounted || list == null) return;
+        _show(list);
+        _showMessage('Created "${list.name}"');
     }
   }
 

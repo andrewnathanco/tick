@@ -74,4 +74,20 @@ void main() {
     final loaded = await commands.read();
     expect(loaded.map((command) => command.action), [null, null]);
   });
+
+  test('saves and reads back a create-list action', () async {
+    final vault = InMemoryVaultRepository();
+    final commands = CommandsRepository(vault);
+    const create = Command(
+      id: 'c',
+      name: 'New list',
+      chain: [9],
+      symbol: IconSymbol('list'),
+      action: CreateListAction(),
+    );
+    await commands.write([create]);
+
+    expect(await commands.read(), [create]);
+    expect(vault.files[CommandsRepository.path], contains('"createList"'));
+  });
 }
