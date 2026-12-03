@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
@@ -10,10 +11,14 @@ import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
+import 'package:tick/models/pad_feel.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
+
+import '../../helpers/fake_device_settings.dart';
 
 void main() {
   late InMemoryVaultRepository vault;
+  late DeviceSettingsCubit device;
 
   /// The home screen on the Inbox, with one command on dot 10 that does
   /// [action] (none if null, as if saved before actions existed).
@@ -24,8 +29,10 @@ void main() {
     });
     final settings = VaultSettingsCubit(VaultSettingsRepository(vault));
     final commands = CommandsCubit(CommandsRepository(vault));
+    device = fakeDeviceSettings();
     addTearDown(settings.close);
     addTearDown(commands.close);
+    addTearDown(device.close);
     await settings.load();
     const go = Command(
       id: 'go',
@@ -44,6 +51,7 @@ void main() {
           providers: [
             BlocProvider.value(value: settings),
             BlocProvider.value(value: commands),
+            BlocProvider.value(value: device),
           ],
           child: const MaterialApp(home: HomeScreen()),
         ),
@@ -52,8 +60,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Drags the button onto dot 10 and holds until the chain locks in.
-  Future<void> runCommand(WidgetTester tester) async {
+  /// Drags the button onto dot 10, rests there for [rest], and lets go,
+  /// which runs the chain if the dot was added. By default it rests long
+  /// enough for the chain to lock in by holding.
+  Future<void> runCommand(
+    WidgetTester tester, {
+    Duration rest = const Duration(milliseconds: 1150),
+  }) async {
     final pad = find.byType(CommandPad);
     final layout = PadLayout(tester.getSize(pad));
     Offset at(Offset point) => tester.getTopLeft(pad) + point;
@@ -64,8 +77,7 @@ void main() {
       await gesture.moveTo(at(point));
       await tester.pump(const Duration(milliseconds: 16));
     }
-    await tester.pump(const Duration(milliseconds: 50)); // registers it
-    await tester.pump(const Duration(milliseconds: 1100)); // locks it in
+    await tester.pump(rest);
     await gesture.up();
     await tester.pumpAndSettle();
   }
@@ -136,5 +148,18 @@ void main() {
     expect(vault.files['Lists/Books.md'], '');
     expect(find.text('Books'), findsOneWidget); // the title
     expect(find.text('Created "Books"'), findsOneWidget);
+  });
+
+  testWidgets('a timing changed in settings applies straight away', (
+    tester,
+  ) async {
+    await showHome(tester, const OpenListAction('Lists/Groceries.md'));
+    // dots now take 300 ms to select; the drag rests on one for 100
+    await device.setPadFeel(const PadFeel(hold: Duration(milliseconds: 300)));
+    await tester.pump();
+
+    await runCommand(tester, rest: const Duration(milliseconds: 100));
+
+    expect(find.text('Inbox'), findsOneWidget); // no dot, so nothing ran
   });
 }

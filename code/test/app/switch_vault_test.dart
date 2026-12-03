@@ -11,6 +11,8 @@ import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 import 'package:tick/screens/vault/select_vault.dart';
 
+import '../helpers/fake_device_settings.dart';
+
 void main() {
   late VaultsRepository vaults;
 
@@ -27,8 +29,11 @@ void main() {
     await tester.pumpWidget(
       RepositoryProvider.value(
         value: vaults,
-        child: BlocProvider(
-          create: (_) => AppCubit(vault),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => fakeDeviceSettings()),
+            BlocProvider(create: (_) => AppCubit(vault)),
+          ],
           child: const TickApp(),
         ),
       ),

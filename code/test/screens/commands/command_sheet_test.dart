@@ -12,6 +12,8 @@ import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
+import '../../helpers/fake_device_settings.dart';
+
 void main() {
   late CommandsCubit commands;
   Command? result;
@@ -43,8 +45,11 @@ void main() {
     await tester.pumpWidget(
       RepositoryProvider.value(
         value: ListsRepository(vault),
-        child: BlocProvider.value(
-          value: commands,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: commands),
+            BlocProvider.value(value: fakeDeviceSettings()),
+          ],
           child: MaterialApp(
             home: Builder(
               builder: (context) => Scaffold(

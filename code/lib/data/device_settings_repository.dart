@@ -1,0 +1,65 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:tick/models/pad_feel.dart';
+
+/// Settings for this device, whichever vault is open (such as how the pad
+/// feels, which depends on the hand and the screen). Kept in a JSON file in
+/// the app's own folder, outside every vault:
+///
+/// ```json
+/// {"pad": {"holdMs": 10, "lockInMs": 1000, "openMs": 30}}
+/// ```
+class DeviceSettingsRepository {
+  DeviceSettingsRepository(this._file);
+
+  final File _file;
+
+  /// The saved pad feel. Anything missing, out of range or unreadable falls
+  /// back to the default.
+  Future<PadFeel> readPadFeel() async {
+    final pad = (await _readJson())['pad'];
+    if (pad is! Map) return const PadFeel();
+
+    Duration? ms(String key) => switch (pad[key]) {
+      final int value => Duration(milliseconds: value),
+      _ => null,
+    };
+    return const PadFeel()
+        .copyWith(
+          hold: ms('holdMs'),
+          lockIn: ms('lockInMs'),
+          open: ms('openMs'),
+        )
+        .clamped();
+  }
+
+  /// Saves [feel], keeping any other settings already in the file.
+  Future<void> writePadFeel(PadFeel feel) async {
+    final json = await _readJson()
+      ..['pad'] = {
+        'holdMs': feel.hold.inMilliseconds,
+        'lockInMs': feel.lockIn.inMilliseconds,
+        'openMs': feel.open.inMilliseconds,
+      };
+    await _file.parent.create(recursive: true);
+    // written whole, then swapped in, so a crash never leaves half a file
+    final temp = File('${_file.path}.tmp');
+    await temp.writeAsString(
+      '${const JsonEncoder.withIndent('  ').convert(json)}\n',
+      flush: true,
+    );
+    await temp.rename(_file.path);
+  }
+
+  Future<Map<String, Object?>> _readJson() async {
+    if (!await _file.exists()) return {};
+    try {
+      final json = jsonDecode(await _file.readAsString());
+      if (json is Map<String, Object?>) return json;
+    } on FormatException {
+      // broken: start over rather than fail to open
+    }
+    return {};
+  }
+}

@@ -5,6 +5,9 @@
 - plugins/themes
     - the ability for a user to set their own custom theme
     - use .svg files from the .tick folder for use of command icons
+- actions
+    - add new item to list
+        - add ability to choose, create new list, which will let you create a new list after logging the item
 - commands
     - chain mode
         - right now we consider a chain to be one of the 12 dots in a pattern, that will equate to a command
@@ -30,4 +33,4 @@
     - create a schema for valid list names
         - do we include spaces?
 - settings
-    - make it swipable between tabs
+    - [x] make it swipable between tabs

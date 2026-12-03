@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/components/app_sheet.dart';
+import 'package:tick/components/sized_tab_view.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
@@ -11,6 +12,7 @@ import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
 import 'package:tick/screens/settings/delete_list_sheet.dart';
 import 'package:tick/screens/settings/delete_vault_sheet.dart';
+import 'package:tick/screens/settings/pad_feel_sheet.dart';
 import 'package:tick/screens/settings/rename_list_sheet.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
 
@@ -26,6 +28,7 @@ Future<ListChange?> showSettingsSheet(
 }) => showAppSheet<ListChange>(
   context,
   title: 'Settings',
+  padding: EdgeInsets.zero, // the tab bar spans the sheet
   child: SettingsSheet(list: list),
 );
 
@@ -42,14 +45,15 @@ class SettingsSheet extends StatefulWidget {
 
 class _SettingsSheetState extends State<SettingsSheet>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 2, vsync: this)
-    ..addListener(() => setState(() {}));
+  late final _tabs = TabController(length: 2, vsync: this);
 
   @override
   void dispose() {
     _tabs.dispose();
     super.dispose();
   }
+
+  static const _tabPadding = EdgeInsets.fromLTRB(16, 0, 16, 24);
 
   @override
   Widget build(BuildContext context) {
@@ -63,16 +67,16 @@ class _SettingsSheetState extends State<SettingsSheet>
             const Tab(text: 'App'),
           ],
         ),
-        // the sheet is only as tall as its contents, so the tabs swap the
-        // body below rather than sitting side by side in a TabBarView
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: switch (_tabs.index) {
-            0 => ListSettings(list: widget.list),
-            _ => const AppSettings(),
-          },
+        // swipeable, and only as tall as the tab showing
+        SizedTabView(
+          controller: _tabs,
+          children: [
+            Padding(
+              padding: _tabPadding,
+              child: ListSettings(list: widget.list),
+            ),
+            const Padding(padding: _tabPadding, child: AppSettings()),
+          ],
         ),
       ],
     );
@@ -279,10 +283,10 @@ class AppSettings extends StatelessWidget {
               label: 'Commands',
               onTap: () => showCommandsSheet(context),
             ),
-            // placeholder: doesn't do anything yet
-            const SettingsTile(
-              icon: Icons.timer_outlined,
-              label: 'Hold timings',
+            SettingsTile(
+              icon: Icons.tune,
+              label: 'Pad feel',
+              onTap: () => showPadFeelSheet(context),
             ),
           ],
         ),

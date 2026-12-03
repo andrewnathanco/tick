@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/components/sized_tab_view.dart';
 import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
@@ -249,6 +250,34 @@ void main() {
   });
 
   group('app tab', () {
+    testWidgets('swiping left shows it', (tester) async {
+      await openSettings(tester, groceries);
+      await tester.fling(
+        find.byType(SizedTabView),
+        const Offset(-400, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Switch vault'), findsOneWidget);
+      expect(find.text('Rename'), findsNothing);
+      // the tab bar followed the swipe
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller?.index, 1);
+    });
+
+    testWidgets('the sheet is only as tall as the tab showing', (tester) async {
+      await openSettings(tester, groceries);
+      final listHeight = tester.getSize(find.byType(SizedTabView)).height;
+
+      await tester.tap(find.text('App'));
+      await tester.pumpAndSettle();
+      final appHeight = tester.getSize(find.byType(SizedTabView)).height;
+
+      // the list tab has two short sections; the app tab has four
+      expect(listHeight, lessThan(appHeight));
+      expect(find.text('Danger zone'), findsOneWidget); // not cut off
+    });
+
     testWidgets('has the app-wide settings', (tester) async {
       await openSettings(tester, groceries);
       await tester.tap(find.text('App'));

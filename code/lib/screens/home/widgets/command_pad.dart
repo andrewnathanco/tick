@@ -97,6 +97,15 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   static const _fadeDuration = Duration(milliseconds: 150);
 
   @override
+  void didUpdateWidget(CommandPad oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // timings can change in settings while the pad is showing
+    _hold.duration = widget.holdDuration;
+    _close.duration = widget.closeDuration;
+    _open.duration = widget.openDuration;
+  }
+
+  @override
   void dispose() {
     _hold.dispose();
     _close.dispose();

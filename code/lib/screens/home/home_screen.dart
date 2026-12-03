@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/models/command.dart';
 import 'package:material_ui/material_ui.dart';
@@ -145,6 +146,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final feel = context.watch<DeviceSettingsCubit>().state;
+
     return MultiBlocProvider(
       providers: [BlocProvider.value(value: _list)],
       child: Scaffold(
@@ -154,6 +157,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 showCaptureSheet(context, list: _list, listName: _current.name),
             onResult: _onResult,
             nextDots: _commands.nextDots,
+            holdDuration: feel.hold,
+            closeDuration: feel.lockIn,
+            openDuration: feel.open,
             completions: _commands.completions,
             child: TaskListView(
               key: ValueKey(_current.path), // start each list at the top
