@@ -55,6 +55,8 @@ void main() {
     tester,
   ) async {
     await openSettings(tester);
+    await tester.ensureVisible(find.text('Delete vault'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Delete vault'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Personal');
