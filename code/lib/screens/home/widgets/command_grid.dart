@@ -17,6 +17,7 @@ class CommandGrid extends StatelessWidget {
     required this.revealed,
     required this.holdProgress,
     required this.closeProgress,
+    required this.openProgress,
     required this.button,
   });
 
@@ -33,6 +34,9 @@ class CommandGrid extends StatelessWidget {
 
   /// How far the hold to lock in the chain has got, from 0 to 1.
   final Animation<double> closeProgress;
+
+  /// How far the hold to open search or settings has got, from 0 to 1.
+  final Animation<double> openProgress;
 
   /// The button's center while dragging, for the chain's trailing line.
   final ValueListenable<Offset> button;
@@ -185,7 +189,29 @@ class CommandGrid extends StatelessWidget {
                             dimension: 64,
                             child: CircularProgressIndicator(
                               value: closeProgress.value,
-                              strokeWidth: 4,
+                              strokeWidth: 3,
+                              color: colors.tertiary,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+
+            // the same ring on search or settings while holding to open it
+            if (current == PadLayout.searchCell ||
+                current == PadLayout.settingsCell)
+              _cell(
+                current!,
+                IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: openProgress,
+                    builder: (context, _) => openProgress.value == 0
+                        ? const SizedBox()
+                        : SizedBox.square(
+                            dimension: 64,
+                            child: CircularProgressIndicator(
+                              value: openProgress.value,
+                              strokeWidth: 2,
                               color: colors.tertiary,
                             ),
                           ),
@@ -195,13 +221,11 @@ class CommandGrid extends StatelessWidget {
 
             // search stays visible at rest
             _cell(
-              PadLayout.undoSearchCell,
+              PadLayout.searchCell,
               IconButton(
                 tooltip: 'Search',
                 icon: const Icon(Icons.search),
-                color: current == PadLayout.undoSearchCell
-                    ? colors.primary
-                    : null,
+                color: current == PadLayout.searchCell ? colors.primary : null,
                 onPressed: onSearch,
               ),
             ),

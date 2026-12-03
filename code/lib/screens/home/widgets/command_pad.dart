@@ -16,6 +16,7 @@ class CommandPad extends StatefulWidget {
     this.child,
     this.holdDuration = const Duration(milliseconds: 10),
     this.closeDuration = const Duration(milliseconds: 1000),
+    this.openDuration = const Duration(milliseconds: 30),
   });
 
   final VoidCallback onTap;
@@ -33,6 +34,10 @@ class CommandPad extends StatefulWidget {
   /// How long the button must stay on the last registered dot to lock in
   /// the chain.
   final Duration closeDuration;
+
+  /// How long the button must stay on the search or settings cell to open
+  /// it. Works with or without a chain in progress; opening drops the chain.
+  final Duration openDuration;
 
   @override
   State<CommandPad> createState() => _CommandPadState();
@@ -55,6 +60,12 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     duration: widget.closeDuration,
   )..addStatusListener(_onCloseStatus);
 
+  /// Fills while the button stays on search or settings, then opens it.
+  late final _open = AnimationController(
+    vsync: this,
+    duration: widget.openDuration,
+  )..addStatusListener(_onOpenStatus);
+
   /// The button's center while dragging, for drawing the chain's trailing
   /// line without rebuilding the pad every frame.
   final _button = ValueNotifier(Offset.zero);
@@ -71,6 +82,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   void dispose() {
     _hold.dispose();
     _close.dispose();
+    _open.dispose();
     _button.dispose();
     _chain.close();
     super.dispose();
@@ -88,6 +100,11 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     final current = _chain.state.currentCell;
     final cell = layout.cellAt(layout.home + offset, current: current);
     if (cell == current) return;
+    if (cell == PadLayout.homeCell) {
+      _hold.reset();
+      _close.reset();
+      _chain.reset();
+    }
 
     if (cell != null) HapticFeedback.selectionClick();
     _chain.enter(cell);
@@ -95,12 +112,18 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   }
 
   /// Starts the right timer for [cell]: the hold timer for a dot that can be
-  /// registered next or for the previous dot (undo), or the close timer for
-  /// the last registered dot.
+  /// registered next or for the previous dot (undo), the open timer for
+  /// search and settings, or the close timer for the last registered dot.
   void _restartTimers(int? cell) {
     _hold.reset();
     _close.reset();
+    _open.reset();
     if (cell == null) return;
+
+    if (cell == PadLayout.searchCell || cell == PadLayout.settingsCell) {
+      _open.forward();
+      return;
+    }
 
     if (_chain.canRegister(cell) || cell == _chain.previousCell) {
       _hold.forward();
@@ -147,6 +170,27 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     });
   }
 
+  void _onOpenStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    final cell = _chain.state.currentCell;
+    HapticFeedback.heavyImpact();
+
+    // like locking in: send the button home and drop the chain
+    _hold.reset();
+    _open.reset();
+    _chain.reset();
+    setState(() {
+      _locked = true;
+      _revealed = false;
+    });
+
+    if (cell == PadLayout.settingsCell) {
+      widget.onSettings();
+    } else if (cell == PadLayout.searchCell) {
+      widget.onSearch();
+    }
+  }
+
   void _onDragEnd() {
     if (!_locked) debugPrint('Released without locking in');
     setState(() {
@@ -155,6 +199,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     });
     _hold.reset();
     _close.reset();
+    _open.reset();
     _chain.reset();
   }
 
@@ -189,6 +234,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
                   revealed: _revealed,
                   holdProgress: _hold,
                   closeProgress: _close,
+                  openProgress: _open,
                   button: _button,
                 ),
               ),

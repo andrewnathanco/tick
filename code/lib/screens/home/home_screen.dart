@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
+import 'package:tick/screens/settings/settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const new({super.key});
@@ -13,7 +14,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: CommandPad(onTap: () {}, onSearch: () {}, onSettings: () {}),
+        child: CommandPad(
+          onTap: () {},
+          onSearch: () {},
+          onSettings: () => showSettingsSheet(context),
+        ),
       ),
     );
   }

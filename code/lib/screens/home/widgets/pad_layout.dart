@@ -32,7 +32,7 @@ class PadLayout {
 
   /// Cells 0 to [dotCount] - 1 are dots that can be part of a chain.
   static const dotCount = bottomRow * columns;
-  static const undoSearchCell = dotCount;
+  static const searchCell = dotCount;
   static const homeCell = dotCount + 1;
   static const settingsCell = dotCount + 2;
 
