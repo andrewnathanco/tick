@@ -162,4 +162,46 @@ void main() {
 
     expect(find.text('Inbox'), findsOneWidget); // no dot, so nothing ran
   });
+
+  /// Sends the app to the background and brings it back.
+  Future<void> leaveAndReturn(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  group('coming back to the app', () {
+    testWidgets('shows changes made to the list outside Tick', (tester) async {
+      await showHome(tester, const OpenListAction('Inbox.md'));
+      expect(find.text('milk'), findsOneWidget);
+
+      await vault.write('Inbox.md', '- [ ] milk\n- [ ] eggs\n'); // Obsidian
+      await leaveAndReturn(tester);
+
+      expect(find.text('eggs'), findsOneWidget);
+    });
+
+    testWidgets('moves to the Inbox if the list was deleted outside Tick', (
+      tester,
+    ) async {
+      await showHome(tester, const OpenListAction('Lists/Groceries.md'));
+      await runCommand(tester); // now on Groceries
+      expect(find.text('eggs'), findsOneWidget);
+
+      await vault.delete('Lists/Groceries.md');
+      await leaveAndReturn(tester);
+
+      expect(find.text('Inbox'), findsOneWidget);
+      expect(find.text('"Groceries" was deleted'), findsOneWidget);
+      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
+    });
+  });
 }

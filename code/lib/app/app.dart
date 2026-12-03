@@ -81,7 +81,43 @@ class _VaultScopeState extends State<_VaultScope> {
           create: (_) => CommandsCubit(CommandsRepository(files))..load(),
         ),
       ],
-      child: widget.child,
+      child: _ReloadOnResume(child: widget.child),
     );
   }
+}
+
+/// Reloads the open vault's commands and settings when the app comes back
+/// to the foreground: another device may have changed them. (The list
+/// showing reloads itself, on the home screen.)
+class _ReloadOnResume extends StatefulWidget {
+  const _ReloadOnResume({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ReloadOnResume> createState() => _ReloadOnResumeState();
+}
+
+class _ReloadOnResumeState extends State<_ReloadOnResume> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        context.read<VaultSettingsCubit>().load();
+        context.read<CommandsCubit>().load();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

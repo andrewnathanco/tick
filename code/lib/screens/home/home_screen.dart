@@ -35,6 +35,41 @@ class _HomeScreenState extends State<HomeScreen> {
   ListCubit _open(ListRef list) =>
       ListCubit(context.read<ListsRepository>(), list.path)..load();
 
+  /// The list file may have changed outside Tick (in Obsidian, or on
+  /// another device) while the app was away.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _reload);
+  }
+
+  /// Shows the list as it is now, or, if it was deleted outside Tick, moves
+  /// to the default list (or the Inbox) rather than sit on an empty list
+  /// that capture would quietly recreate.
+  Future<void> _reload() async {
+    final lists = context.read<ListsRepository>();
+    final current = _current;
+    final exists = await lists.hasList(current.path);
+    if (!mounted || current != _current) return; // moved on meanwhile
+
+    if (exists) {
+      await _list.load();
+      return;
+    }
+
+    var fallback =
+        context.read<VaultSettingsCubit>().state?.defaultList ?? ListRef.inbox;
+    // the default may be the list that went
+    if (fallback == current || !await lists.hasList(fallback.path)) {
+      fallback = ListRef.inbox;
+    }
+    if (!mounted || current != _current) return;
+    _show(fallback);
+    _showMessage('"${current.name}" was deleted');
+  }
+
   Future<void> _pickList() async {
     final picked = await showListPicker(context, current: _current);
     if (mounted && picked != null) _show(picked);
@@ -109,6 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _list.close();
     super.dispose();
   }

@@ -6,7 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app.dart';
 import 'package:tick/app/app_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
+import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
+import 'package:tick/models/command.dart';
+import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 import 'package:tick/screens/vault/select_vault.dart';
@@ -17,8 +20,8 @@ void main() {
   late VaultsRepository vaults;
 
   /// Opens the app on a "Personal" vault in a temporary folder (real files,
-  /// so the vault's settings load like in the app), then opens settings.
-  Future<void> openSettings(WidgetTester tester) async {
+  /// so the vault's settings load like in the app).
+  Future<void> openHome(WidgetTester tester) async {
     final root = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('tick_switch_vault'),
     ))!;
@@ -40,7 +43,11 @@ void main() {
     );
     await _letFilesLoad(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
+  }
 
+  /// [openHome], then opens settings on the App tab.
+  Future<void> openSettings(WidgetTester tester) async {
+    await openHome(tester);
     showSettingsSheet(
       tester.element(find.byType(HomeScreen)),
       list: ListRef.inbox,
@@ -79,6 +86,41 @@ void main() {
 
     expect(find.byType(VaultScreen), findsOneWidget);
     expect(await tester.runAsync(vaults.list), isEmpty);
+  });
+
+  testWidgets('coming back to the app reloads the vault\'s commands', (
+    tester,
+  ) async {
+    await openHome(tester);
+    final home = tester.element(find.byType(HomeScreen));
+    expect(home.read<CommandsCubit>().state, isEmpty);
+
+    // another device adds a command
+    final vault = (await tester.runAsync(vaults.list))!.single;
+    await tester.runAsync(
+      () => CommandsRepository(vaults.filesOf(vault)).write(const [
+        Command(
+          id: 'x',
+          name: 'From the iPad',
+          chain: [10],
+          symbol: EmojiSymbol('📱'),
+          action: OpenListAction('Inbox.md'),
+        ),
+      ]),
+    );
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await _letFilesLoad(tester);
+
+    expect(home.read<CommandsCubit>().state.single.name, 'From the iPad');
   });
 }
 

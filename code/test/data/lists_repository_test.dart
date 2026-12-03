@@ -58,6 +58,15 @@ void main() {
       expect((await lists.read('Inbox.md')).items, const [TaskItem('milk')]);
     });
 
+    test('waits for edits already queued', () async {
+      given({'Inbox.md': '- [ ] milk\n'});
+      final adding = lists.addItem('Inbox.md', 'eggs'); // not awaited
+      final list = await lists.read('Inbox.md');
+      await adding;
+
+      expect(list.items, const [TaskItem('milk'), TaskItem('eggs')]);
+    });
+
     test('treats a missing file as an empty list', () async {
       expect((await lists.read('Inbox.md')).items, isEmpty);
     });

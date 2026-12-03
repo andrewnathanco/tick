@@ -54,7 +54,14 @@ class ListsRepository {
       path == inboxPath || await _vault.exists(path);
 
   /// The list at [path], or an empty list if its file doesn't exist yet.
-  Future<TaskList> read(String path) async {
+  ///
+  /// Waits for changes already queued, so it never shows a list from just
+  /// before an edit was saved.
+  Future<TaskList> read(String path) => _serialized(() => _read(path));
+
+  /// [read] without waiting: for use inside the queue, which would
+  /// otherwise wait on itself.
+  Future<TaskList> _read(String path) async {
     if (!await _vault.exists(path)) return TaskList.empty();
     return TaskList.parse(await _vault.read(path));
   }
@@ -205,7 +212,7 @@ class ListsRepository {
 
   Future<TaskList> _update(String path, TaskList Function(TaskList) change) =>
       _serialized(() async {
-        final updated = change(await read(path));
+        final updated = change(await _read(path));
         await _vault.write(path, updated.toMarkdown());
         return updated;
       });
