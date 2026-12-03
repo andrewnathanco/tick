@@ -6,8 +6,8 @@ import 'package:tick/screens/home/widgets/chain_painter.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
-/// Draws the command pad's cells: 15 chain dots, then search (undo once a
-/// chain has started), X and settings.
+/// Draws the command pad's cells: 15 chain dots, then search, X and
+/// settings.
 class CommandGrid extends StatelessWidget {
   const CommandGrid({
     super.key,
@@ -16,6 +16,7 @@ class CommandGrid extends StatelessWidget {
     required this.onSearch,
     required this.revealed,
     required this.holdProgress,
+    required this.closeProgress,
     required this.button,
   });
 
@@ -29,6 +30,9 @@ class CommandGrid extends StatelessWidget {
 
   /// How far the hold on the current dot has got, from 0 to 1.
   final Animation<double> holdProgress;
+
+  /// How far the hold to lock in the chain has got, from 0 to 1.
+  final Animation<double> closeProgress;
 
   /// The button's center while dragging, for the chain's trailing line.
   final ValueListenable<Offset> button;
@@ -47,7 +51,7 @@ class CommandGrid extends StatelessWidget {
       builder: (context, state) {
         final current = state.currentCell;
         final registered = state.chain.toSet();
-        final chainStarted = state.chain.isNotEmpty;
+        final lastDot = state.chain.isEmpty ? null : state.chain.last;
         final cubit = context.read<ChainCubit>();
         final visits = <int, int>{};
         for (final cell in state.chain) {
@@ -147,10 +151,8 @@ class CommandGrid extends StatelessWidget {
                   ),
                 ),
 
-            // the hold ring on the current dot, or on undo
-            if (current != null &&
-                (current < PadLayout.dotCount ||
-                    (current == PadLayout.undoSearchCell && chainStarted)))
+            // the hold ring on the current dot
+            if (current != null && current < PadLayout.dotCount)
               _cell(
                 current,
                 IgnorePointer(
@@ -169,19 +171,34 @@ class CommandGrid extends StatelessWidget {
                 ),
               ),
 
-            // search stays visible at rest, and becomes undo once a chain
-            // has started
+            // the lock-in ring: larger, in a different color, on the last
+            // dot while the button stays there
+            if (lastDot != null)
+              _cell(
+                lastDot,
+                IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: closeProgress,
+                    builder: (context, _) => closeProgress.value == 0
+                        ? const SizedBox()
+                        : SizedBox.square(
+                            dimension: 64,
+                            child: CircularProgressIndicator(
+                              value: closeProgress.value,
+                              strokeWidth: 4,
+                              color: colors.tertiary,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+
+            // search stays visible at rest
             _cell(
               PadLayout.undoSearchCell,
               IconButton(
-                tooltip: chainStarted ? 'Undo' : 'Search',
-                icon: AnimatedSwitcher(
-                  duration: _duration,
-                  child: Icon(
-                    chainStarted ? Icons.undo : Icons.search,
-                    key: ValueKey(chainStarted),
-                  ),
-                ),
+                tooltip: 'Search',
+                icon: const Icon(Icons.search),
                 color: current == PadLayout.undoSearchCell
                     ? colors.primary
                     : null,

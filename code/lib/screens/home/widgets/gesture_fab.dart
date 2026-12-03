@@ -8,6 +8,7 @@ class GestureFab extends StatefulWidget {
     this.onDragStart,
     this.onDragUpdate,
     this.onDragEnd,
+    this.locked = false,
   });
 
   final VoidCallback onPressed;
@@ -16,6 +17,10 @@ class GestureFab extends StatefulWidget {
   /// Called after each move with the button's offset from its home.
   final ValueChanged<Offset>? onDragUpdate;
   final VoidCallback? onDragEnd;
+
+  /// When true, the button returns home and ignores movement until the
+  /// finger lifts.
+  final bool locked;
 
   /// Width and height of the button (FloatingActionButton.large).
   static const size = 96.0;
@@ -47,16 +52,21 @@ class _GestureFabState extends State<GestureFab> {
     return GestureDetector(
       onPanStart: (_) => _start(),
       onPanUpdate: (details) {
+        if (widget.locked) return;
         setState(() => _drag += details.delta);
         widget.onDragUpdate?.call(_drag);
       },
       onPanEnd: (_) => _reset(),
       onPanCancel: _reset,
       child: AnimatedContainer(
-        // no delay while dragging, smooth return on release
-        duration: _dragging ? Duration.zero : const Duration(milliseconds: 250),
+        // no delay while dragging, smooth return on release or lock
+        duration: _dragging && !widget.locked
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
         curve: Curves.easeOut,
-        transform: Matrix4.translationValues(_drag.dx, _drag.dy, 0),
+        transform: widget.locked
+            ? Matrix4.identity()
+            : Matrix4.translationValues(_drag.dx, _drag.dy, 0),
         child: FloatingActionButton.large(
           shape: const CircleBorder(),
           onPressed: widget.onPressed,

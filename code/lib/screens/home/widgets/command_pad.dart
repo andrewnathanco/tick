@@ -15,7 +15,7 @@ class CommandPad extends StatefulWidget {
     required this.onSearch,
     this.child,
     this.holdDuration = const Duration(milliseconds: 10),
-    this.undoRepeat = const Duration(milliseconds: 100),
+    this.closeDuration = const Duration(milliseconds: 1000),
   });
 
   final VoidCallback onTap;
@@ -26,26 +26,34 @@ class CommandPad extends StatefulWidget {
   /// dragging.
   final Widget? child;
 
-  /// How long the button must stay on a dot to register it.
+  /// How long the button must stay on a dot to register it, or on the
+  /// previous dot to undo the last one.
   final Duration holdDuration;
 
-  /// While holding on undo, how often another dot is removed after the
-  /// first.
-  final Duration undoRepeat;
+  /// How long the button must stay on the last registered dot to lock in
+  /// the chain.
+  final Duration closeDuration;
 
   @override
   State<CommandPad> createState() => _CommandPadState();
 }
 
-class _CommandPadState extends State<CommandPad>
-    with SingleTickerProviderStateMixin {
+class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   final _chain = ChainCubit();
 
-  /// Fills while the button stays on a dot, and registers it when complete.
+  /// Fills while the button stays on a dot, then registers it (or undoes the
+  /// last dot, when it's the previous one).
   late final _hold = AnimationController(
     vsync: this,
     duration: widget.holdDuration,
   )..addStatusListener(_onHoldStatus);
+
+  /// Fills while the button stays on the last registered dot, then locks in
+  /// the chain.
+  late final _close = AnimationController(
+    vsync: this,
+    duration: widget.closeDuration,
+  )..addStatusListener(_onCloseStatus);
 
   /// The button's center while dragging, for drawing the chain's trailing
   /// line without rebuilding the pad every frame.
@@ -53,11 +61,16 @@ class _CommandPadState extends State<CommandPad>
 
   bool _revealed = false;
 
+  /// Set once a chain locks in: the button goes home and ignores movement
+  /// until the finger lifts.
+  bool _locked = false;
+
   static const _fadeDuration = Duration(milliseconds: 150);
 
   @override
   void dispose() {
     _hold.dispose();
+    _close.dispose();
     _button.dispose();
     _chain.close();
     super.dispose();
@@ -70,6 +83,7 @@ class _CommandPadState extends State<CommandPad>
   }
 
   void _onDragUpdate(Offset offset, PadLayout layout) {
+    if (_locked) return;
     _button.value = layout.home + offset;
     final current = _chain.state.currentCell;
     final cell = layout.cellAt(layout.home + offset, current: current);
@@ -77,20 +91,29 @@ class _CommandPadState extends State<CommandPad>
 
     if (cell != null) HapticFeedback.selectionClick();
     _chain.enter(cell);
-    _restartHold(cell);
+    _restartTimers(cell);
   }
 
-  /// Starts the hold timer if [cell] is a dot that can be registered next,
-  /// or undo while there are dots to remove.
-  void _restartHold(int? cell) {
-    _hold
-      ..reset()
-      ..duration = widget.holdDuration;
+  /// Starts the right timer for [cell]: the hold timer for a dot that can be
+  /// registered next or for the previous dot (undo), or the close timer for
+  /// the last registered dot.
+  void _restartTimers(int? cell) {
+    _hold.reset();
+    _close.reset();
     if (cell == null) return;
 
-    final canUndo =
-        cell == PadLayout.undoSearchCell && _chain.state.chain.isNotEmpty;
-    if (_chain.canRegister(cell) || canUndo) _hold.forward();
+    if (_chain.canRegister(cell) || cell == _chain.previousCell) {
+      _hold.forward();
+    } else {
+      _startCloseIfOnLastDot();
+    }
+  }
+
+  void _startCloseIfOnLastDot() {
+    final chain = _chain.state.chain;
+    if (chain.isNotEmpty && _chain.state.currentCell == chain.last) {
+      _close.forward(from: 0);
+    }
   }
 
   void _onHoldStatus(AnimationStatus status) {
@@ -98,27 +121,40 @@ class _CommandPadState extends State<CommandPad>
     final cell = _chain.state.currentCell;
     if (cell == null) return;
 
-    if (cell == PadLayout.undoSearchCell) {
+    if (cell == _chain.previousCell) {
       _chain.undo();
-      HapticFeedback.mediumImpact();
-      if (_chain.state.chain.isNotEmpty) {
-        // keep removing, faster after the first
-        _hold
-          ..duration = widget.undoRepeat
-          ..forward(from: 0);
-        return;
-      }
     } else {
       _chain.register(cell);
-      HapticFeedback.mediumImpact();
     }
+    HapticFeedback.mediumImpact();
     _hold.reset(); // hide the ring
+
+    // either way, the button is now on the last dot (if any)
+    _startCloseIfOnLastDot();
+  }
+
+  void _onCloseStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    HapticFeedback.heavyImpact();
+    debugPrint('Locked in: ${_chain.state.chain}');
+
+    _hold.reset();
+    _close.reset();
+    _chain.reset();
+    setState(() {
+      _locked = true;
+      _revealed = false;
+    });
   }
 
   void _onDragEnd() {
-    debugPrint('Chain: ${_chain.state.chain}');
-    setState(() => _revealed = false);
+    if (!_locked) debugPrint('Released without locking in');
+    setState(() {
+      _revealed = false;
+      _locked = false;
+    });
     _hold.reset();
+    _close.reset();
     _chain.reset();
   }
 
@@ -152,6 +188,7 @@ class _CommandPadState extends State<CommandPad>
                   onSearch: widget.onSearch,
                   revealed: _revealed,
                   holdProgress: _hold,
+                  closeProgress: _close,
                   button: _button,
                 ),
               ),
@@ -163,6 +200,7 @@ class _CommandPadState extends State<CommandPad>
                   onDragStart: () => _onDragStart(layout),
                   onDragUpdate: (offset) => _onDragUpdate(offset, layout),
                   onDragEnd: _onDragEnd,
+                  locked: _locked,
                 ),
               ),
             ],

@@ -8,15 +8,14 @@ import 'package:material_ui/material_ui.dart';
 /// shape on every screen (chains are learned as hand movements). The grid is
 /// anchored to the bottom center of the available space.
 ///
-/// Rows count from the top (0 to 5), columns from the left (0 to 2). Cells
-/// are also numbered with a single index, left to right and top to bottom:
+/// Rows count from the top, columns from the left (0 to 2). Cells are also
+/// numbered with a single index, left to right and top to bottom. With 5 rows:
 ///
 ///     0   1   2
 ///     3   4   5
 ///     6   7   8
 ///     9  10  11
-///    12  13  14
-///    15  16  17     undo, home (X), settings
+///    12  13  14     search, home (X), settings
 class PadLayout {
   PadLayout(this.size)
     : cellSide = math.min(
@@ -25,7 +24,7 @@ class PadLayout {
       );
 
   static const columns = 3;
-  static const rows = 6;
+  static const rows = 5;
   static const bottomRow = rows - 1;
   static const maxCellSize = 140.0;
 

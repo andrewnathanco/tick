@@ -13,11 +13,23 @@ class ChainCubit extends Cubit<ChainState> {
     emit(ChainState(chain: state.chain, currentCell: cell));
   }
 
+  /// The cell before the last registered dot: moving back onto it undoes
+  /// that dot. For a one-dot chain it's the button's home. Null when the
+  /// chain is empty.
+  int? get previousCell {
+    final chain = state.chain;
+    if (chain.isEmpty) return null;
+    if (chain.length == 1) return PadLayout.homeCell;
+    return chain[chain.length - 2];
+  }
+
   /// Whether [cell] can be registered next: a dot that neighbors the last
   /// registered dot (diagonals included), or, for the first dot, one that
-  /// neighbors the button's home.
+  /// neighbors the button's home. The previous dot is excluded, since going
+  /// back to it is undo.
   bool canRegister(int cell) {
     if (cell < 0 || cell >= PadLayout.dotCount) return false;
+    if (cell == previousCell) return false;
     final from = state.chain.isEmpty ? PadLayout.homeCell : state.chain.last;
     return PadLayout.areNeighbors(from, cell);
   }

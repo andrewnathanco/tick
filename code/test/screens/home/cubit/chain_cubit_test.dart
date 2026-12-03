@@ -3,14 +3,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
-// Cell numbers, for reference:
-//
-//    0   1   2
-//    3   4   5
-//    6   7   8
-//    9  10  11
-//   12  13  14
-//   15  16  17     undo/search, home (X), settings
+// Cells are named by position rather than number, so these tests keep working
+// if the grid's row count changes.
+
+/// The cell at [row], [column].
+int at(int row, int column) => row * PadLayout.columns + column;
+
+/// The row of dots just above the button.
+const nearRow = PadLayout.bottomRow - 1;
+
+// dots in the row next to the button
+final nearLeft = at(nearRow, 0);
+final near = at(nearRow, 1); // directly above the button
+final nearRight = at(nearRow, 2);
+
+// dots one row further up
+final midLeft = at(nearRow - 1, 0);
+final mid = at(nearRow - 1, 1);
+final midRight = at(nearRow - 1, 2);
+
+// a dot two rows up from the button's row of dots
+final far = at(nearRow - 2, 0);
 
 /// Matches a [ChainState] with the given chain and current cell.
 Matcher isState({List<int> chain = const [], int? currentCell}) =>
@@ -78,13 +91,36 @@ void main() {
         'keeps the chain',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(13)
+          ..register(near)
           ..enter(4),
         expect: () => [
-          isState(chain: [13]),
-          isState(chain: [13], currentCell: 4),
+          isState(chain: [near]),
+          isState(chain: [near], currentCell: 4),
         ],
       );
+    });
+
+    group('previousCell', () {
+      test('is null for an empty chain', () {
+        final cubit = ChainCubit();
+        expect(cubit.previousCell, isNull);
+        cubit.close();
+      });
+
+      test('is the button home for a one-dot chain', () {
+        final cubit = ChainCubit()..register(near);
+        expect(cubit.previousCell, PadLayout.homeCell);
+        cubit.close();
+      });
+
+      test('is the dot before the last one', () {
+        final cubit = ChainCubit()
+          ..register(near)
+          ..register(mid)
+          ..register(far);
+        expect(cubit.previousCell, mid);
+        cubit.close();
+      });
     });
 
     group('canRegister', () {
@@ -93,7 +129,7 @@ void main() {
         for (var cell = 0; cell < PadLayout.cellCount; cell++) {
           expect(
             cubit.canRegister(cell),
-            [12, 13, 14].contains(cell),
+            [nearLeft, near, nearRight].contains(cell),
             reason: 'cell $cell',
           );
         }
@@ -101,14 +137,23 @@ void main() {
       });
 
       test('then allows only neighbors of the last dot', () {
-        final cubit = ChainCubit()..register(13);
+        final cubit = ChainCubit()..register(near);
         for (var cell = 0; cell < PadLayout.cellCount; cell++) {
           expect(
             cubit.canRegister(cell),
-            [9, 10, 11, 12, 14].contains(cell),
+            [midLeft, mid, midRight, nearLeft, nearRight].contains(cell),
             reason: 'cell $cell',
           );
         }
+        cubit.close();
+      });
+
+      test('excludes the previous dot', () {
+        final cubit = ChainCubit()
+          ..register(near)
+          ..register(mid);
+        expect(cubit.canRegister(near), isFalse);
+        expect(cubit.canRegister(far), isTrue);
         cubit.close();
       });
     });
@@ -118,20 +163,20 @@ void main() {
         'adds neighboring dots in order',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(13)
-          ..register(10)
-          ..register(6),
+          ..register(near)
+          ..register(mid)
+          ..register(far),
         expect: () => [
-          isState(chain: [13]),
-          isState(chain: [13, 10]),
-          isState(chain: [13, 10, 6]),
+          isState(chain: [near]),
+          isState(chain: [near, mid]),
+          isState(chain: [near, mid, far]),
         ],
       );
 
       blocTest<ChainCubit, ChainState>(
         'ignores a first dot that is not next to the button',
         build: ChainCubit.new,
-        act: (cubit) => cubit.register(4),
+        act: (cubit) => cubit.register(far),
         expect: () => <ChainState>[],
       );
 
@@ -139,10 +184,10 @@ void main() {
         'ignores a dot that is not next to the last one',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(13)
-          ..register(4),
+          ..register(near)
+          ..register(far),
         expect: () => [
-          isState(chain: [13]),
+          isState(chain: [near]),
         ],
       );
 
@@ -150,24 +195,41 @@ void main() {
         'ignores the same dot twice in a row',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(13)
-          ..register(13),
+          ..register(near)
+          ..register(near),
         expect: () => [
-          isState(chain: [13]),
+          isState(chain: [near]),
         ],
       );
 
       blocTest<ChainCubit, ChainState>(
-        'allows going back to the previous dot',
+        'ignores the previous dot, since going back to it is undo',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(13)
-          ..register(10)
-          ..register(13),
+          ..register(near)
+          ..register(mid)
+          ..register(near),
         expect: () => [
-          isState(chain: [13]),
-          isState(chain: [13, 10]),
-          isState(chain: [13, 10, 13]),
+          isState(chain: [near]),
+          isState(chain: [near, mid]),
+        ],
+      );
+
+      blocTest<ChainCubit, ChainState>(
+        'allows a dot again when it is not the previous one',
+        build: ChainCubit.new,
+        act: (cubit) => cubit
+          ..register(near)
+          ..register(mid)
+          ..register(midRight)
+          ..register(nearRight)
+          ..register(near),
+        expect: () => [
+          isState(chain: [near]),
+          isState(chain: [near, mid]),
+          isState(chain: [near, mid, midRight]),
+          isState(chain: [near, mid, midRight, nearRight]),
+          isState(chain: [near, mid, midRight, nearRight, near]),
         ],
       );
 
@@ -194,11 +256,11 @@ void main() {
         'keeps the current cell',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..enter(13)
-          ..register(13),
+          ..enter(near)
+          ..register(near),
         expect: () => [
-          isState(currentCell: 13),
-          isState(chain: [13], currentCell: 13),
+          isState(currentCell: near),
+          isState(chain: [near], currentCell: near),
         ],
       );
     });
@@ -208,13 +270,13 @@ void main() {
         'removes the last dot',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(13)
-          ..register(10)
+          ..register(near)
+          ..register(mid)
           ..undo(),
         expect: () => [
-          isState(chain: [13]),
-          isState(chain: [13, 10]),
-          isState(chain: [13]),
+          isState(chain: [near]),
+          isState(chain: [near, mid]),
+          isState(chain: [near]),
         ],
       );
 
@@ -229,15 +291,15 @@ void main() {
         'makes the new last dot the one to continue from',
         build: ChainCubit.new,
         act: (cubit) => cubit
-          ..register(13)
-          ..register(10)
+          ..register(near)
+          ..register(mid)
           ..undo()
-          ..register(12),
+          ..register(nearLeft),
         expect: () => [
-          isState(chain: [13]),
-          isState(chain: [13, 10]),
-          isState(chain: [13]),
-          isState(chain: [13, 12]),
+          isState(chain: [near]),
+          isState(chain: [near, mid]),
+          isState(chain: [near]),
+          isState(chain: [near, nearLeft]),
         ],
       );
     });
@@ -246,12 +308,12 @@ void main() {
       'reset clears the chain and current cell',
       build: ChainCubit.new,
       act: (cubit) => cubit
-        ..enter(13)
-        ..register(13)
+        ..enter(near)
+        ..register(near)
         ..reset(),
       expect: () => [
-        isState(currentCell: 13),
-        isState(chain: [13], currentCell: 13),
+        isState(currentCell: near),
+        isState(chain: [near], currentCell: near),
         isState(),
       ],
     );
