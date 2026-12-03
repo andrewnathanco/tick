@@ -10,9 +10,11 @@ import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
+import 'package:tick/screens/list/item_sheet.dart';
 import 'package:tick/screens/list/task_list_view.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
 import 'package:tick/screens/list_picker/new_list_sheet.dart';
+import 'package:tick/screens/search/search_sheet.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -23,6 +25,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Space kept clear above the bottom for the pad's bottom row, under the
+  /// list and messages.
+  static const _padClearance = 160.0;
+
   late final _commands = context.read<CommandsCubit>();
 
   /// Starts on the vault's default list (loaded before this screen).
@@ -73,6 +79,23 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _pickList() async {
     final picked = await showListPicker(context, current: _current);
     if (mounted && picked != null) _show(picked);
+  }
+
+  /// Goes to the list picked, and for an item, opens its details there.
+  Future<void> _openSearch() async {
+    final pick = await showSearchSheet(context);
+    if (!mounted || pick == null) return;
+    _show(pick.list);
+    if (pick.hit case final hit?) {
+      await openItemDetails(
+        context,
+        list: _list,
+        listName: pick.list.name,
+        index: hit.index,
+        item: hit.item,
+        messageBottom: _padClearance,
+      );
+    }
   }
 
   /// Settings can rename or delete the list showing; follow it.
@@ -154,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case OpenSettings():
         _openSettings();
       case OpenSearch():
-        break; // search isn't built yet
+        _openSearch();
       case LockedIn(:final chain):
         final command = _commands.find(chain);
         if (command == null) {
@@ -175,7 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
           content: Text(text),
           behavior: SnackBarBehavior.floating,
           // above the pad's bottom row, so it doesn't cover the button
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 160),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, _padClearance),
         ),
       );
   }
@@ -202,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
               title: _current.name,
               onTitleTap: _pickList,
               // keep the last items clear of the pad's bottom row
-              padding: EdgeInsets.only(bottom: 160),
+              padding: EdgeInsets.only(bottom: _padClearance),
             ),
           ),
         ),

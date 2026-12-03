@@ -204,4 +204,27 @@ void main() {
       expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
     });
   });
+
+  testWidgets('tapping an item found by search opens its details', (
+    tester,
+  ) async {
+    await showHome(tester, const OpenListAction('Inbox.md'));
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'egg');
+    await tester.pump();
+    // the result, not the Inbox's rows behind the sheet
+    await tester.tap(find.text('eggs', findRichText: true));
+    await tester.pumpAndSettle();
+
+    expect(find.text('In Groceries · Open'), findsOneWidget); // its sheet
+    expect(find.text('Delete'), findsOneWidget);
+
+    // deleting from there works on the list it came from
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(vault.files['Lists/Groceries.md'], isNot(contains('eggs')));
+    expect(find.text('Groceries'), findsOneWidget); // now on Groceries
+  });
 }

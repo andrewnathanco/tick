@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/components/app_button.dart';
@@ -30,6 +31,60 @@ Future<ItemAction?> showItemSheet(
     child: ItemDetails(listName: listName, index: index, item: item),
   ),
 );
+
+/// Opens [item]'s details and carries out what the sheet closes with:
+/// copying its text, or deleting it with an Undo. Messages float
+/// [messageBottom] above the bottom of the screen, e.g. to clear the pad.
+Future<void> openItemDetails(
+  BuildContext context, {
+  required ListCubit list,
+  required String listName,
+  required int index,
+  required TaskItem item,
+  double messageBottom = 0,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void showMessage(String text, {SnackBarAction? action}) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+        action: action,
+        // with an action, snackbars stay until dismissed unless told not to
+        persist: false,
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(16, 0, 16, messageBottom),
+      ),
+    );
+
+  final action = await showItemSheet(
+    context,
+    list: list,
+    listName: listName,
+    index: index,
+    item: item,
+  );
+  switch (action) {
+    case ItemAction.copy:
+      await Clipboard.setData(ClipboardData(text: item.text));
+      showMessage('Copied');
+    case ItemAction.delete:
+      if (!await list.remove(index, item)) {
+        showMessage('Couldn\'t delete "${item.text}"');
+        return;
+      }
+      HapticFeedback.lightImpact();
+      showMessage(
+        'Deleted "${item.text}"',
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => list.restore(index, item),
+        ),
+      );
+    case null:
+      break;
+  }
+}
 
 /// The body of the item sheet. Needs a [ListCubit] above it.
 class ItemDetails extends StatefulWidget {

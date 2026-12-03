@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/task_list_format.dart';
@@ -25,59 +24,15 @@ class TaskListView extends StatelessWidget {
   /// command pad's bottom row.
   final EdgeInsets padding;
 
-  Future<void> _openItem(BuildContext context, int index, TaskItem item) async {
-    final list = context.read<ListCubit>();
-    final messenger = ScaffoldMessenger.of(context);
-    final action = await showItemSheet(
-      context,
-      list: list,
-      listName: title,
-      index: index,
-      item: item,
-    );
-
-    switch (action) {
-      case ItemAction.copy:
-        await Clipboard.setData(ClipboardData(text: item.text));
-        _showMessage(messenger, 'Copied');
-      case ItemAction.delete:
-        if (!await list.remove(index, item)) {
-          _showMessage(messenger, 'Couldn\'t delete "${item.text}"');
-          return;
-        }
-        HapticFeedback.lightImpact();
-        _showMessage(
-          messenger,
-          'Deleted "${item.text}"',
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => list.restore(index, item),
-          ),
-        );
-      case null:
-        break;
-    }
-  }
-
-  /// A floating message above the bottom [padding], so it clears the pad.
-  void _showMessage(
-    ScaffoldMessengerState messenger,
-    String text, {
-    SnackBarAction? action,
-  }) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
-          action: action,
-          // with an action, snackbars stay until dismissed unless told not to
-          persist: false,
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.fromLTRB(16, 0, 16, padding.bottom),
-        ),
+  Future<void> _openItem(BuildContext context, int index, TaskItem item) =>
+      openItemDetails(
+        context,
+        list: context.read<ListCubit>(),
+        listName: title,
+        index: index,
+        item: item,
+        messageBottom: padding.bottom,
       );
-  }
 
   @override
   Widget build(BuildContext context) {

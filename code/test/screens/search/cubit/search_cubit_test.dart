@@ -1,0 +1,56 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tick/data/in_memory_vault_repository.dart';
+import 'package:tick/data/lists_repository.dart';
+import 'package:tick/data/task_list_format.dart';
+import 'package:tick/screens/search/cubit/search_cubit.dart';
+
+void main() {
+  const groceries = ListRef(path: 'Lists/Groceries.md', name: 'Groceries');
+  const gifts = ListRef(path: 'Lists/Gift ideas.md', name: 'Gift ideas');
+
+  late SearchCubit search;
+
+  setUp(() async {
+    search = SearchCubit(
+      ListsRepository(
+        InMemoryVaultRepository({
+          'Inbox.md': '- [ ] call mum\n- [x] buy milk\n',
+          'Lists/Groceries.md': '# Shop\n- [ ] Oat milk\n- [ ] eggs\n',
+          'Lists/Gift ideas.md': '- [ ] book for Sam\n',
+        }),
+      ),
+    );
+    await search.load();
+  });
+  tearDown(() => search.close());
+
+  test('finds nothing for an empty query', () {
+    final results = search.search('  ');
+    expect(results.lists, isEmpty);
+    expect(results.items, isEmpty);
+  });
+
+  test('finds items in every list, ignoring case, open ones first', () {
+    final results = search.search('MILK');
+
+    expect(results.items, [
+      (list: groceries, index: 0, item: const TaskItem('Oat milk')),
+      (
+        list: ListRef.inbox,
+        index: 1,
+        item: const TaskItem('buy milk', done: true),
+      ),
+    ]);
+  });
+
+  test('finds lists by name', () {
+    final results = search.search('gi');
+    expect(results.lists, [gifts]);
+  });
+
+  test('finds nothing before the lists load', () {
+    final unloaded = SearchCubit(ListsRepository(InMemoryVaultRepository()));
+    addTearDown(unloaded.close);
+    expect(unloaded.search('milk').items, isEmpty);
+  });
+}
