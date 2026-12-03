@@ -185,8 +185,6 @@ class _HomeScreenState extends State<HomeScreen> {
         } else {
           _run(command);
         }
-      case Cancelled():
-        break;
     }
   }
 

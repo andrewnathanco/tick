@@ -13,14 +13,9 @@ class OpenSettings extends PadResult {
   const OpenSettings();
 }
 
-/// A chain was locked in by holding on its last dot.
+/// A chain was locked in: by holding on its last dot, or by letting go.
 class LockedIn extends PadResult {
   const LockedIn(this.chain);
 
   final List<int> chain;
-}
-
-/// The button was released with a chain in progress, before locking it in.
-class Cancelled extends PadResult {
-  const Cancelled();
 }

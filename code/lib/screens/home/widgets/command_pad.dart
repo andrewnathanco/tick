@@ -17,7 +17,6 @@ class CommandPad extends StatefulWidget {
     this.child,
     this.nextDots,
     this.completions,
-    this.hintBuilder,
     this.holdDuration = const Duration(milliseconds: 10),
     this.closeDuration = const Duration(milliseconds: 1000),
     this.openDuration = const Duration(milliseconds: 30),
@@ -25,8 +24,8 @@ class CommandPad extends StatefulWidget {
 
   final VoidCallback onTap;
 
-  /// Called with what happened: search or settings opened, a chain locked
-  /// in, or a chain cancelled.
+  /// Called with what happened: search or settings opened, or a chain
+  /// locked in.
   final ValueChanged<PadResult> onResult;
 
   /// The home screen's content, shown behind the pad and hidden while
@@ -41,16 +40,12 @@ class CommandPad extends StatefulWidget {
   /// each. Those dots show the command's symbol.
   final Map<int, Command> Function(List<int> chain)? completions;
 
-  /// Builds a hint shown above the grid once a chain has started, such as
-  /// the commands it could still become.
-  final Widget Function(BuildContext context, List<int> chain)? hintBuilder;
-
   /// How long the button must stay on a dot to register it, or on the
   /// previous dot to undo the last one.
   final Duration holdDuration;
 
   /// How long the button must stay on the last registered dot to lock in
-  /// the chain.
+  /// the chain without letting go. (Letting go locks it in straight away.)
   final Duration closeDuration;
 
   /// How long the button must stay on the search or settings cell to open
@@ -219,9 +214,11 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     }
   }
 
+  /// Letting go with a chain in progress locks it in, the same as holding
+  /// on its last dot. With no chain (or back on the X), nothing happens.
   void _onDragEnd() {
-    final cancelled = !_locked && _chain.state.chain.isNotEmpty;
     final chain = _chain.state.chain;
+    final lockIn = !_locked && chain.isNotEmpty;
 
     setState(() {
       _revealed = false;
@@ -232,52 +229,10 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     _open.reset();
     _chain.reset();
 
-    if (cancelled) {
-      widget.onResult(LockedIn(chain));
+    if (lockIn) {
       HapticFeedback.mediumImpact();
-      _hold.reset(); // hide the ring
-
-      // either way, the button is now on the last dot (if any)
-      _startCloseIfOnLastDot();
+      widget.onResult(LockedIn(chain));
     }
-  }
-
-  /// The hint strip: in the space above the grid, or over the top row with a
-  /// background when there isn't enough space.
-  Widget hints(
-    PadLayout layout,
-    Widget Function(BuildContext, List<int>) builder,
-  ) {
-    const minHeight = 48.0;
-    final hasSpace = layout.origin.dy >= minHeight;
-
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      height: hasSpace ? layout.origin.dy : minHeight,
-      child: IgnorePointer(
-        child: BlocBuilder<ChainCubit, ChainState>(
-          buildWhen: (previous, current) => previous.chain != current.chain,
-          builder: (context, state) {
-            final show = _revealed && state.chain.isNotEmpty;
-            return AnimatedOpacity(
-              opacity: show ? 1 : 0,
-              duration: _fadeDuration,
-              child: Container(
-                color: hasSpace
-                    ? null
-                    : Theme.of(context).colorScheme.surface
-                          .withValues(alpha: 0.9),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                alignment: Alignment.center,
-                child: show ? builder(context, state.chain) : null,
-              ),
-            );
-          },
-        ),
-      ),
-    );
   }
 
   @override
@@ -317,8 +272,6 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
                   completions: widget.completions,
                 ),
               ),
-              if (widget.hintBuilder != null)
-                hints(layout, widget.hintBuilder!),
               Positioned(
                 left: home.dx - GestureFab.size / 2,
                 top: home.dy - GestureFab.size / 2,
