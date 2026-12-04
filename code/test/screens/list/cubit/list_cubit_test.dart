@@ -203,4 +203,67 @@ void main() {
       expect(cubit.state.tickedHere, isEmpty);
     });
   });
+  group('watching', () {
+    const every = Duration(milliseconds: 10);
+    Future<void> wait() => Future<void>.delayed(every * 4);
+
+    test('reloads when the file changes elsewhere', () async {
+      final cubit = inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      addTearDown(cubit.close);
+      await cubit.load();
+      cubit.startWatching(every);
+      await wait(); // notes the time
+      await vault.write('Tick/Lists/Inbox.md', '- [ ] bread\n');
+      await wait();
+
+      expect(cubit.state.list?.items, const [TaskItem('bread')]);
+    });
+
+    test('stops when asked', () async {
+      final cubit = inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      addTearDown(cubit.close);
+      await cubit.load();
+      cubit.startWatching(every);
+      await wait();
+      cubit.stopWatching();
+      await vault.write('Tick/Lists/Inbox.md', '- [ ] bread\n');
+      await wait();
+
+      expect(cubit.state.list?.items, const [TaskItem('milk')]);
+    });
+
+    test('a list deleted elsewhere is gone, as it\'s noticed', () async {
+      vault = InMemoryVaultRepository({'Tick/Lists/Work.md': ''});
+      final cubit = ListCubit(ListsRepository(vault), 'Tick/Lists/Work.md');
+      addTearDown(cubit.close);
+      await cubit.load();
+      cubit.startWatching(every);
+      await wait();
+      await vault.delete('Tick/Lists/Work.md');
+      await wait();
+
+      expect(cubit.state.gone, isTrue);
+    });
+
+    test('a list deleted elsewhere is gone', () async {
+      final cubit = ListCubit(
+        ListsRepository(
+          vault = InMemoryVaultRepository({'Tick/Lists/Work.md': ''}),
+        ),
+        'Tick/Lists/Work.md',
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+      await vault.delete('Tick/Lists/Work.md');
+      await cubit.refresh();
+      expect(cubit.state.gone, isTrue);
+    });
+
+    test('the Inbox is never gone', () async {
+      final cubit = inbox();
+      addTearDown(cubit.close);
+      await cubit.refresh();
+      expect(cubit.state.gone, isFalse);
+    });
+  });
 }

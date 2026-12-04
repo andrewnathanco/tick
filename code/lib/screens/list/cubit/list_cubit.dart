@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
@@ -9,7 +11,12 @@ typedef ItemKey = ({String text, DateTime? added});
 ItemKey keyOf(TaskItem item) => (text: item.text, added: item.added);
 
 class ListState {
-  const ListState({this.list, this.error, this.tickedHere = const {}});
+  const ListState({
+    this.list,
+    this.error,
+    this.tickedHere = const {},
+    this.gone = false,
+  });
 
   /// The list, or null until it has loaded.
   final TaskList? list;
@@ -21,6 +28,10 @@ class ListState {
   /// items keeps these on screen until you leave it, so one doesn't vanish
   /// as you tick it.
   final Set<ItemKey> tickedHere;
+
+  /// The file was deleted outside Tick (in Obsidian, say). Capture would
+  /// quietly make it again, so whatever shows this list should move on.
+  final bool gone;
 
   bool get loading => list == null && error == null;
 
@@ -43,6 +54,65 @@ class ListCubit extends Cubit<ListState> {
   @override
   void emit(ListState state) {
     if (!isClosed) super.emit(state);
+  }
+
+  Timer? _watching;
+
+  /// The file's modified time when last checked; null before the first.
+  ({DateTime? modified})? _seen;
+
+  /// Whether a check is under way, so slow ones (iCloud) don't pile up.
+  bool _checking = false;
+
+  /// Looks for changes made to the file outside Tick (in Obsidian, or
+  /// synced from another device) every [every], and [refresh]es when there
+  /// are. Tick's own saves count too; reloading after them changes nothing.
+  void startWatching(Duration every) {
+    _watching?.cancel();
+    _watching = Timer.periodic(every, (_) => _check());
+  }
+
+  /// Stops [startWatching]'s checks, e.g. while the app is in the
+  /// background.
+  void stopWatching() {
+    _watching?.cancel();
+    _watching = null;
+  }
+
+  Future<void> _check() async {
+    if (_checking) return;
+    _checking = true;
+    try {
+      final modified = await _lists.modified(path);
+      if (isClosed) return;
+      final seen = _seen;
+      _seen = (modified: modified);
+      // the first look only notes the time
+      if (seen != null && seen.modified != modified) await refresh();
+    } catch (_) {
+      // can't tell (say, the folder is unavailable): try again next time
+    } finally {
+      _checking = false;
+    }
+  }
+
+  /// Shows the list as it is now, or marks it [ListState.gone] if its file
+  /// was deleted outside Tick.
+  Future<void> refresh() async {
+    final bool exists;
+    try {
+      exists = await _lists.hasList(path);
+    } catch (_) {
+      return; // can't tell: leave it as it is
+    }
+    if (exists) return load();
+    emit(ListState(list: state.list, tickedHere: state.tickedHere, gone: true));
+  }
+
+  @override
+  Future<void> close() {
+    stopWatching();
+    return super.close();
   }
 
   Future<void> load() async {

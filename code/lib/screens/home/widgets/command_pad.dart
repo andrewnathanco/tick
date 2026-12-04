@@ -190,7 +190,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
       _locked = true;
       _revealed = false;
     });
-    widget.onResult(LockedIn(chain));
+    widget.onResult(EditCommand(chain));
   }
 
   void _onOpenStatus(AnimationStatus status) {

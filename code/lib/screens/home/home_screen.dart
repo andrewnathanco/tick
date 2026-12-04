@@ -1,17 +1,14 @@
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
-import 'package:tick/models/command.dart';
 import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
+import 'package:tick/screens/home/cubit/home_cubit.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
-import 'package:tick/screens/home/widgets/pad_result.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/list/item_sheet.dart';
 import 'package:tick/screens/list/task_list_view.dart';
@@ -20,7 +17,9 @@ import 'package:tick/screens/list_picker/new_list_sheet.dart';
 import 'package:tick/screens/search/search_sheet.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
-class HomeScreen extends StatefulWidget {
+/// The list showing, with the command pad over it. What happens is up to
+/// [HomeCubit]; this opens the sheets and shows the messages it asks for.
+class HomeScreen extends StatelessWidget {
   const new({super.key, this.checkEvery = const Duration(seconds: 2)});
 
   /// How often to look for changes made to the showing list outside Tick
@@ -29,121 +28,117 @@ class HomeScreen extends StatefulWidget {
   final Duration checkEvery;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) => HomeCubit(
+      lists: context.read<ListsRepository>(),
+      commands: context.read<CommandsCubit>(),
+      settings: context.read<VaultSettingsCubit>(),
+    ),
+    child: _HomeView(checkEvery: checkEvery),
+  );
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeView extends StatefulWidget {
+  const _HomeView({required this.checkEvery});
+
+  final Duration checkEvery;
+
+  @override
+  State<_HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<_HomeView> {
   /// Space kept clear above the bottom for the pad's bottom row, under the
   /// list and messages.
   static const _padClearance = 160.0;
 
-  late final _commands = context.read<CommandsCubit>();
+  late final _home = context.read<HomeCubit>();
 
-  /// Starts on the vault's default list (loaded before this screen).
-  late ListRef _current =
-      context.read<VaultSettingsCubit>().state?.defaultList ?? ListRef.inbox;
+  /// The showing list's cubit, swapped by [_follow] when another shows.
+  late ListCubit _list = _open(_home.state.showing);
 
-  /// The list showing. Quick capture adds to it.
-  late ListCubit _list = _open(_current);
-
-  ListCubit _open(ListRef list) =>
-      ListCubit(context.read<ListsRepository>(), list.path)..load();
-
-  /// The list file may have changed outside Tick (in Obsidian, or on
-  /// another device) while the app was away.
-  late final AppLifecycleListener _lifecycle;
-
-  /// Looks for outside changes every [HomeScreen.checkEvery], while Tick
-  /// is in the foreground.
-  Timer? _checking;
-
-  /// The showing list's file's modified time when last checked, and which
-  /// list that was for.
-  ({String path, DateTime? modified})? _seen;
-
-  /// Whether a check is under way, so slow ones (iCloud) don't pile up.
-  bool _busyChecking = false;
+  /// Watching the list's file only while Tick is in the foreground.
+  late final _lifecycle = AppLifecycleListener(
+    onResume: () {
+      _list.refresh(); // it may have changed while Tick was away
+      _list.startWatching(widget.checkEvery);
+    },
+    onHide: () => _list.stopWatching(),
+  );
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(
-      onResume: () {
-        _reload();
-        _startChecking();
-      },
-      onHide: _stopChecking,
-    );
-    _startChecking();
+    _lifecycle; // start listening
   }
 
-  void _startChecking() {
-    _checking?.cancel();
-    _checking = Timer.periodic(widget.checkEvery, (_) => _check());
+  ListCubit _open(ListRef list) =>
+      ListCubit(context.read<ListsRepository>(), list.path)
+        ..load()
+        ..startWatching(widget.checkEvery);
+
+  /// Makes [_list] [list]'s cubit, if it isn't already.
+  void _follow(ListRef list) {
+    if (_list.path == list.path) return;
+    final previous = _list;
+    setState(() => _list = _open(list));
+    // after this frame, once nothing is listening to it
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.close());
   }
 
-  void _stopChecking() {
-    _checking?.cancel();
-    _checking = null;
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _list.close();
+    super.dispose();
   }
 
-  /// Reloads the list if its file changed since the last check. (Tick's own
-  /// saves count too; reloading after them changes nothing.)
-  Future<void> _check() async {
-    if (_busyChecking) return;
-    _busyChecking = true;
-    try {
-      final path = _current.path;
-      final modified = await context.read<ListsRepository>().modified(path);
-      if (!mounted || path != _current.path) return;
-      final seen = _seen;
-      _seen = (path: path, modified: modified);
-      // the first look at a list only notes the time
-      if (seen != null && seen.path == path && seen.modified != modified) {
-        await _reload();
-      }
-    } catch (_) {
-      // can't tell (say, the folder is unavailable): try again next time
-    } finally {
-      _busyChecking = false;
+  /// Carries out [effect]. It's marked handled first, so effects that come
+  /// from what a sheet returns aren't lost.
+  Future<void> _handle(HomeEffect effect) async {
+    _home.effectHandled();
+    final showing = _home.state.showing;
+    switch (effect) {
+      case ShowMessage(:final text):
+        _showMessage(text);
+      case OpenListPicker():
+        final picked = await showListPicker(context, current: showing);
+        if (picked != null) _home.show(picked);
+      case OpenSettingsSheet():
+        // settings can rename or delete the list showing: follow it (a
+        // rename moves to it behind the open sheet)
+        final change = await showSettingsSheet(
+          context,
+          list: showing,
+          onRenamed: _home.show,
+        );
+        if (change != null) _home.listDeleted(change);
+      case OpenSearchSheet():
+        await _openSearch();
+      case OpenNewList():
+        final list = await showNewListSheet(context);
+        if (list != null) _home.listCreated(list);
+      case OpenCapture(:final list):
+        await _capture(list);
+      case OpenCommandSheet(:final command, :final chain):
+        final saved = await showCommandSheet(
+          context,
+          command: command,
+          chain: chain,
+        );
+        if (saved == null) return;
+        command == null
+            ? _home.commandCreated(saved)
+            : _home.commandSaved(saved);
     }
-  }
-
-  /// Shows the list as it is now, or, if it was deleted outside Tick, moves
-  /// to the default list (or the Inbox) rather than sit on an empty list
-  /// that capture would quietly recreate.
-  Future<void> _reload() async {
-    final lists = context.read<ListsRepository>();
-    final current = _current;
-    final exists = await lists.hasList(current.path);
-    if (!mounted || current != _current) return; // moved on meanwhile
-
-    if (exists) {
-      await _list.load();
-      return;
-    }
-
-    var fallback =
-        context.read<VaultSettingsCubit>().state?.defaultList ?? ListRef.inbox;
-    // the default may be the list that went
-    if (fallback == current || !await lists.hasList(fallback.path)) {
-      fallback = ListRef.inbox;
-    }
-    if (!mounted || current != _current) return;
-    _show(fallback);
-    _showMessage('"${current.name}" was deleted');
-  }
-
-  Future<void> _pickList() async {
-    final picked = await showListPicker(context, current: _current);
-    if (mounted && picked != null) _show(picked);
   }
 
   /// Goes to the list picked, and for an item, opens its details there.
   Future<void> _openSearch() async {
     final pick = await showSearchSheet(context);
     if (!mounted || pick == null) return;
-    _show(pick.list);
+    _home.show(pick.list);
+    _follow(pick.list); // now, for the item sheet
     if (pick.hit case final hit?) {
       await openItemDetails(
         context,
@@ -156,104 +151,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Settings can rename or delete the list showing; follow it. A rename
-  /// switches to the renamed list behind the open sheet.
-  Future<void> _openSettings() async {
-    final change = await showSettingsSheet(
-      context,
-      list: _current,
-      onRenamed: (list) {
-        if (mounted) _show(list);
-      },
-    );
-    if (!mounted || change == null) return;
-    _show(change.show);
-    _showMessage(change.message);
-  }
-
-  Future<void> _run(Command command) async {
-    switch (command.action) {
-      case null:
-        // saved before actions existed: open it to choose one
-        final saved = await showCommandSheet(context, command: command);
-        if (mounted && saved != null) _showMessage('Saved "${saved.name}"');
-      case OpenListAction(:final listPath):
-        final list = await _existing(listPath);
-        if (list != null) _show(list);
-      case AddToListAction(:final listPath):
-        final list = await _existing(listPath);
-        if (list != null) await _addTo(list);
-      case CreateListAction():
-        final list = await showNewListSheet(context);
-        if (!mounted || list == null) return;
-        _show(list);
-        _showMessage('Created "${list.name}"');
-    }
-  }
-
-  /// The list at [path], or null (with a message) if it was deleted outside
-  /// Tick, e.g. in Obsidian. Deleting a list in Tick deletes its commands.
-  Future<ListRef?> _existing(String path) async {
-    final list = ListRef.fromPath(path);
-    if (await context.read<ListsRepository>().hasList(path)) return list;
-    if (mounted) _showMessage('"${list.name}" no longer exists');
-    return null;
-  }
-
   /// Quick capture into [list], staying on the list showing.
-  Future<void> _addTo(ListRef list) async {
-    if (!mounted) return;
-    if (list == _current) {
+  Future<void> _capture(ListRef list) async {
+    if (list.path == _list.path) {
       return showCaptureSheet(context, list: _list, listName: list.name);
     }
-    final other = _open(list);
+    final other = ListCubit(context.read<ListsRepository>(), list.path)..load();
     await showCaptureSheet(context, list: other, listName: list.name);
     await other.close();
-  }
-
-  /// A chain with no command yet: offer to make one.
-  Future<void> _createCommand(List<int> chain) async {
-    final created = await showCommandSheet(context, chain: chain);
-    if (mounted && created != null) {
-      _showMessage('Created "${created.name}"');
-    }
-  }
-
-  void _show(ListRef list) {
-    if (list == _current) return;
-    final previous = _list;
-    setState(() {
-      _current = list;
-      _list = _open(list);
-    });
-    // after this frame, once nothing is listening to it
-    WidgetsBinding.instance.addPostFrameCallback((_) => previous.close());
-  }
-
-  @override
-  void dispose() {
-    _stopChecking();
-    _lifecycle.dispose();
-    _list.close();
-    super.dispose();
-  }
-
-  void _onResult(PadResult result) {
-    switch (result) {
-      case OpenSettings():
-        _openSettings();
-      case OpenPickList():
-        _pickList();
-      case OpenSearch():
-        _openSearch();
-      case LockedIn(:final chain):
-        final command = _commands.find(chain);
-        if (command == null) {
-          _createCommand(chain);
-        } else {
-          _run(command);
-        }
-    }
   }
 
   void _showMessage(String text) {
@@ -272,30 +177,52 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final feel = context.watch<DeviceSettingsCubit>().state;
+    final commands = context.read<CommandsCubit>();
+    final showing = context.select((HomeCubit home) => home.state.showing);
 
-    return MultiBlocProvider(
-      providers: [BlocProvider.value(value: _list)],
-      child: Scaffold(
-        body: SafeArea(
-          child: CommandPad(
-            onTap: () =>
-                showCaptureSheet(context, list: _list, listName: _current.name),
-            onResult: _onResult,
-            nextDots: _commands.nextDots,
-            holdDuration: feel.hold,
-            closeDuration: feel.lockIn,
-            openDuration: feel.open,
-            completions: _commands.completions,
-            child: TaskListView(
-              key: ValueKey(_current.path), // start each list at the top
-              title: _current.name,
-              onTitleTap: _pickList,
-              filter: context.select(
-                (VaultSettingsCubit settings) =>
-                    settings.state?.filterFor(_current) ?? ItemFilter.all,
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<HomeCubit, HomeState>(
+          listenWhen: (before, now) => before.showing != now.showing,
+          listener: (_, state) => _follow(state.showing),
+        ),
+        BlocListener<HomeCubit, HomeState>(
+          listenWhen: (_, now) => now.effect != null,
+          listener: (_, state) => _handle(state.effect!),
+        ),
+        BlocListener<ListCubit, ListState>(
+          bloc: _list,
+          listenWhen: (before, now) => !before.gone && now.gone,
+          listener: (_, _) => _home.showingGone(),
+        ),
+      ],
+      child: BlocProvider.value(
+        value: _list,
+        child: Scaffold(
+          body: SafeArea(
+            child: CommandPad(
+              onTap: () => showCaptureSheet(
+                context,
+                list: _list,
+                listName: showing.name,
               ),
-              // keep the last items clear of the pad's bottom row
-              padding: EdgeInsets.only(bottom: _padClearance),
+              onResult: _home.padResult,
+              nextDots: commands.nextDots,
+              holdDuration: feel.hold,
+              closeDuration: feel.lockIn,
+              openDuration: feel.open,
+              completions: commands.completions,
+              child: TaskListView(
+                key: ValueKey(showing.path), // start each list at the top
+                title: showing.name,
+                onTitleTap: _home.pickList,
+                filter: context.select(
+                  (VaultSettingsCubit settings) =>
+                      settings.state?.filterFor(showing) ?? ItemFilter.all,
+                ),
+                // keep the last items clear of the pad's bottom row
+                padding: const EdgeInsets.only(bottom: _padClearance),
+              ),
             ),
           ),
         ),

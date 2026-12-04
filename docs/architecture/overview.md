@@ -44,17 +44,30 @@ app's own storage, outside every vault.
 - `VaultSettingsCubit`, `CommandsCubit`: the open vault's settings and
   commands, loaded once the layout is ready.
 - `DeviceSettingsCubit`: pad feel.
-- `ListCubit`: the list showing on the home screen; a new one per list.
+- `HomeCubit`: which list the home screen shows, and what each pad
+  result, command and change leads to. See [Screens and effects](#screens-and-effects).
+- `ListCubit`: one list: loads it, applies changes, and watches its file
+  for outside changes. A new one per list shown.
 
 Item changes find their item by index and check it's still the same item;
 if the file changed underneath (`ListItemChanged`), the list reloads rather
 than change the wrong line.
 
+## Screens and effects
+
+Decisions live in cubits; screens draw state and do what only a widget can
+(open sheets, show messages). When a cubit needs one of those, it puts a
+one-off **effect** in its state (for the home screen, a sealed
+`HomeEffect`: `ShowMessage`, `OpenCapture`, `OpenCommandSheet`…). The screen
+listens, marks it handled, carries it out, and reports anything the sheet
+returned back to the cubit (a list picked, a command saved).
+
 ## Changes made outside Tick
 
-While Tick is in the foreground, the home screen checks the showing list's
-modified time every 2 seconds and reloads it if it changed. It also reloads
-on returning to the app.
+While Tick is in the foreground, the showing list's `ListCubit` checks its
+file's modified time every 2 seconds and reloads it if it changed. It also
+reloads on returning to the app. If the file was deleted, the list is
+marked gone and `HomeCubit` moves to the default list (or the Inbox).
 
 ## Planned
 

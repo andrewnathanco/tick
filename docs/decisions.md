@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-04: Decisions in cubits, effects for the screen
+
+Anything with an event and a change of state lives in a cubit (Cubits, not
+Blocs with events, like the rest of the app). Sheets and messages are
+one-off effects in the cubit's state, carried out by the screen and then
+cleared; no extra package.
+
 ## 2026-12-04: Lists move to `Tick/Lists/` (version 2)
 
 - Lists in a linked vault's own `Inbox.md` and `Lists/` move too, after

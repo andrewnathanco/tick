@@ -14,6 +14,13 @@ class OpenSearch extends PadResult {
   const OpenSearch();
 }
 
+/// Edits the command that was selected
+class EditCommand extends PadResult {
+  const EditCommand(this.chain);
+
+  final List<int> chain;
+}
+
 /// The settings cell was tapped or held.
 class OpenSettings extends PadResult {
   const OpenSettings();
