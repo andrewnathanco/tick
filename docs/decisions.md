@@ -1,0 +1,50 @@
+# Decisions
+
+Newest first.
+
+## 2026-12-04: Vault versions
+
+- Version 1 is the `.tick/` split alone; the move to `Tick/Lists/` is
+  version 2, and "hide done" moving to frontmatter is version 3. Small
+  steps, each one migration.
+- A vault older than this Tick but with nothing to change is stamped
+  without asking, so new and empty vaults (an Obsidian vault opened for the
+  first time) don't get the prompt.
+- A vault from a newer Tick won't open, rather than risk undoing that
+  version's changes.
+- `.tick/app.json` isn't created until it has something in it.
+
+## 2026-12-04: Vault layout, list settings and views
+
+- `.tick/` holds one file per section: `settings.json` (version),
+  `app.json`, `lists.json`, `commands.json`.
+- `.tick/settings.json` carries a layout `version`. An older or missing
+  version means the vault is out of date: Tick asks, then migrates.
+- Lists and views live under one folder: `Tick/Lists/` and `Tick/Views/`.
+  The Inbox moves into `Tick/Lists/`.
+- A list's settings live in its frontmatter, under `tick-` keys:
+  `tick-hide-done` and `tick-filter` (separate from each other).
+- The default list stays a vault setting (`.tick/lists.json`), toggled from
+  a list's settings.
+- Pad feel stays per device. `app.json` is for vault-wide settings such as
+  a theme. The pad settings should say they're per device.
+- A list's filter filters that list. Views gather items across lists and
+  apply only their own settings.
+- A view's frontmatter names the lists it draws from; its body is empty;
+  it shows items grouped by list, in list order.
+- Views can be the default, can be opened by commands, and appear in the
+  list picker.
+- Views can check for outside changes less often than single lists.
+
+**Why:** Settings that belong to a list should move with its file, and be
+visible in Obsidian. Per-section files keep sync conflicts small. A
+version makes every later layout change a migration rather than a guess.
+
+## 2026-12-04: Lists button replaces search on the pad
+
+Search needs a new place; its code is kept.
+
+## 2026-12-03: Linked folders
+
+Any folder can be opened as a vault through a security-scoped bookmark,
+with a 2-second modified-time check for outside changes.
