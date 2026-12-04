@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
-import 'package:tick/models/item_filter.dart';
 
 void main() {
   const groceries = ListRef(path: 'Tick/Lists/Groceries.md', name: 'Groceries');
@@ -52,70 +51,13 @@ void main() {
     await settings.write(const VaultSettings(defaultList: groceries));
     expect(vault.files[VaultSettingsRepository.path], contains('"theme"'));
   });
-  group('filters', () {
-    const hideDone = ItemFilter(hideDone: true);
 
-    test('saves each list\'s filter under its path', () async {
-      given({});
-      await settings.write(
-        const VaultSettings().withFilter(groceries, hideDone),
-      );
-
-      expect(
-        vault.files[VaultSettingsRepository.path],
-        '{\n'
-        '  "defaultList": "Tick/Lists/Inbox.md",\n'
-        '  "lists": {\n'
-        '    "Tick/Lists/Groceries.md": {\n'
-        '      "filter": {\n'
-        '        "done": "hide"\n'
-        '      }\n'
-        '    }\n'
-        '  }\n'
-        '}\n',
-      );
-      expect((await settings.read()).filterFor(groceries), hideDone);
+  test('keeps other keys, such as list settings from an older Tick', () async {
+    given({
+      'Tick/Lists/Groceries.md': '',
+      VaultSettingsRepository.path: '{"lists": {"A.md": {"sort": "name"}}}',
     });
-
-    test('a list without one shows everything', () async {
-      given({});
-      expect((await settings.read()).filterFor(groceries), ItemFilter.all);
-    });
-
-    test('showing everything again takes the entry out', () async {
-      given({});
-      final hiding = const VaultSettings().withFilter(groceries, hideDone);
-      await settings.write(hiding);
-      await settings.write(hiding.withFilter(groceries, ItemFilter.all));
-
-      expect(
-        vault.files[VaultSettingsRepository.path],
-        isNot(contains('lists')),
-      );
-    });
-
-    test('keeps a list\'s other keys', () async {
-      given({
-        VaultSettingsRepository.path:
-            '{"lists": {"Tick/Lists/Groceries.md": {"sort": "name", '
-            '"filter": {"done": "hide"}}}}',
-      });
-      await settings.write(const VaultSettings());
-
-      expect(
-        vault.files[VaultSettingsRepository.path],
-        contains('"sort": "name"'),
-      );
-      expect((await settings.read()).filterFor(groceries), ItemFilter.all);
-    });
-
-    test('ignores entries it doesn\'t understand', () async {
-      given({
-        VaultSettingsRepository.path:
-            '{"lists": {"A.md": 3, "B.md": {"filter": "x"}, '
-            '"C.md": {"filter": {"done": "maybe"}}}}',
-      });
-      expect((await settings.read()).filters, isEmpty);
-    });
+    await settings.write(const VaultSettings(defaultList: groceries));
+    expect(vault.files[VaultSettingsRepository.path], contains('"sort"'));
   });
 }

@@ -13,13 +13,13 @@
   back to the Inbox.
 - **Hide done items**, per list: done items don't show. Items ticked off
   while the list is showing stay, struck through, until you switch lists.
-  "All done" shows when everything is hidden. Saved today in
-  `.tick/settings.json`; moving to frontmatter (below).
+  "All done" shows when everything is hidden. Saved in the list's
+  frontmatter as `tick-hide-done: true`, so it goes with the file and can
+  be changed in Obsidian.
 
 ## Planned
 
-- Each list's settings live in its frontmatter: `tick-hide-done`, and
-  `tick-filter`, a list of criteria. See
+- `tick-filter` in a list's frontmatter: a list of criteria. See
   [List files](../architecture/list-files.md).
 - **A list's filter applies to that list alone.** Views gather items
   across lists with their own filters; a list's filter never affects a

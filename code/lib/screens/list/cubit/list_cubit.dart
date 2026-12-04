@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
+import 'package:tick/models/list_options.dart';
 
 /// Tells an item apart from the others well enough to follow it through
 /// ticking off, which changes its done mark and updated time.
@@ -34,6 +35,10 @@ class ListState {
   final bool gone;
 
   bool get loading => list == null && error == null;
+
+  /// The list's own settings, from its frontmatter.
+  ListOptions get options =>
+      list == null ? const ListOptions() : ListOptions.of(list!);
 
   /// Whether [item] was ticked off while this list was showing.
   bool wasTickedHere(TaskItem item) =>
@@ -165,6 +170,10 @@ class ListCubit extends Cubit<ListState> {
       },
     );
   }
+
+  /// Hides done items, or shows them again: see [ListOptions].
+  Future<bool> setHideDone(bool hide) =>
+      _change(() => _lists.setHideDone(path, hide));
 
   /// Puts back the [line] [remove] returned, where it was, to undo it.
   Future<bool> restore(int index, String line) =>

@@ -16,7 +16,7 @@ A list is a markdown file in `Tick/Lists/`, the Inbox included
   is kept exactly as written, and unchanged task lines keep their spacing
   and bullet style.
 
-## List settings in frontmatter (Planned)
+## List settings in frontmatter (Built)
 
 A list's own settings go in its frontmatter, under `tick-` keys, so they
 move with the file (renamed in Tick or in Obsidian) and sit next to the
@@ -31,12 +31,19 @@ tick-filter: []
 - [ ] Buy milk
 ```
 
-- `tick-hide-done`: a checkbox in Obsidian's properties.
-- `tick-filter`: a list of criteria, as strings. Their syntax is
+- `tick-hide-done` (Built): a checkbox in Obsidian's properties. Written
+  only when on; turning it off takes the line out.
+- `tick-filter` (Planned): a list of criteria, as strings. Their syntax is
   [still open](../open-questions.md).
-- Tick edits only its own `tick-` lines, leaving every other line as it
-  was, and adds the `---` block when there isn't one. It reads with the
-  `yaml` package.
+- Properties are read with the `yaml` package (`TaskList.properties`);
+  broken YAML reads as no properties. Writing (`TaskList.setProperty`)
+  works line by line: a property is replaced along with any lines that
+  continue it, a new one goes at the end of the frontmatter, every other
+  line stays exactly as written, a file without frontmatter gets some, and
+  frontmatter left empty is removed.
+- In code, a list's settings are `ListOptions`, read from its frontmatter.
+  The list settings sheet reads and writes them through a `ListCubit` of
+  its own; the home screen reloads its list when settings close.
 
 ## Views (Planned)
 

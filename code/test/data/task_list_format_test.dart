@@ -266,4 +266,94 @@ void main() {
       expect(() => list.insertLine(0, 'not a task'), throwsArgumentError);
     });
   });
+
+  group('frontmatter', () {
+    String set(String source, String key, String? value) =>
+        TaskList.parse(source).setProperty(key, value).toMarkdown();
+
+    test('reads properties', () {
+      final list = TaskList.parse(
+        '---\ntags: [home, food]\ntick-hide-done: true\n---\n- [ ] milk\n',
+      );
+      expect(list.properties['tick-hide-done'], isTrue);
+      expect(list.properties['tags'], ['home', 'food']);
+    });
+
+    test('has none without frontmatter, or with broken YAML', () {
+      expect(TaskList.parse('- [ ] milk\n').properties, isEmpty);
+      expect(TaskList.parse('---\n: [\n---\n').properties, isEmpty);
+      expect(TaskList.parse('---\njust text\n---\n').properties, isEmpty);
+    });
+
+    test('adds frontmatter to a file without it', () {
+      expect(
+        set('- [ ] milk\n', 'tick-hide-done', 'true'),
+        '---\ntick-hide-done: true\n---\n- [ ] milk\n',
+      );
+      expect(
+        set('', 'tick-hide-done', 'true'),
+        '---\ntick-hide-done: true\n---\n',
+      );
+    });
+
+    test('adds a property after the others, keeping them as written', () {
+      expect(
+        set('---\ntags:   [home]  # mine\n---\n- [ ] milk\n', 'tick-x', 'true'),
+        '---\ntags:   [home]  # mine\ntick-x: true\n---\n- [ ] milk\n',
+      );
+    });
+
+    test('replaces a property, and the lines continuing it', () {
+      expect(
+        set(
+          '---\ntick-x:\n  - a\n  - b\ntags: [home]\n---\n',
+          'tick-x',
+          'true',
+        ),
+        '---\ntick-x: true\ntags: [home]\n---\n',
+      );
+      expect(
+        set('---\ntick-x:\n- a\n- b\n---\n', 'tick-x', '[c]'),
+        '---\ntick-x: [c]\n---\n',
+      );
+    });
+
+    test('removes a property, and frontmatter left empty', () {
+      expect(
+        set('---\ntags: [home]\ntick-x: true\n---\n', 'tick-x', null),
+        '---\ntags: [home]\n---\n',
+      );
+      expect(
+        set('---\ntick-x: true\n---\n- [ ] milk\n', 'tick-x', null),
+        '- [ ] milk\n',
+      );
+    });
+
+    test('removing a property that isn\'t there changes nothing', () {
+      for (final source in ['- [ ] milk\n', '---\ntags: [a]\n---\n']) {
+        expect(set(source, 'tick-x', null), source);
+      }
+    });
+
+    test('only matches the whole key', () {
+      expect(
+        set('---\ntick-x-more: 1\n---\n', 'tick-x', 'true'),
+        '---\ntick-x-more: 1\ntick-x: true\n---\n',
+      );
+    });
+
+    test('keeps Windows line breaks', () {
+      expect(
+        set('- [ ] milk\r\n', 'tick-x', 'true'),
+        '---\r\ntick-x: true\r\n---\r\n- [ ] milk\r\n',
+      );
+    });
+
+    test('items are numbered the same with frontmatter added', () {
+      final list = TaskList.parse('- [ ] milk\n- [ ] eggs\n')
+          .setProperty('tick-x', 'true')
+          .setDone(1, true);
+      expect(list.items.last, const TaskItem('eggs', done: true));
+    });
+  });
 }

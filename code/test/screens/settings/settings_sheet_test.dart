@@ -9,7 +9,6 @@ import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/models/command.dart';
-import 'package:tick/models/item_filter.dart';
 import 'package:tick/models/vault.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
@@ -30,11 +29,14 @@ void main() {
     ListRef list, {
     ListRef defaultList = ListRef.inbox,
     List<CommandAction> actions = const [],
+    bool hideDone = false,
     Vault open = const Vault(id: 'Personal', name: 'Personal'),
   }) async {
     vault = InMemoryVaultRepository({
       'Tick/Lists/Inbox.md': '',
-      'Tick/Lists/Groceries.md': '- [ ] milk\n- [ ] eggs\n',
+      'Tick/Lists/Groceries.md':
+          '${hideDone ? '---\ntick-hide-done: true\n---\n' : ''}'
+          '- [ ] milk\n- [ ] eggs\n',
       'Tick/Lists/Work.md': '',
     });
     settings = VaultSettingsCubit(VaultSettingsRepository(vault));
@@ -255,13 +257,14 @@ void main() {
     });
 
     group('hide done items', () {
+      const hidden = '---\ntick-hide-done: true\n---\n';
+
       testWidgets('is off to start with', (tester) async {
         await openSettings(tester, groceries);
         expect(tester.widget<Switch>(hideDoneFinder).value, isFalse);
-        expect(settings.state?.filterFor(groceries), ItemFilter.all);
       });
 
-      testWidgets('turns on and off, and is saved for the list', (
+      testWidgets('turns on and off, saved in the list\'s frontmatter', (
         tester,
       ) async {
         await openSettings(tester, groceries);
@@ -270,18 +273,23 @@ void main() {
 
         expect(tester.widget<Switch>(hideDoneFinder).value, isTrue);
         expect(
-          settings.state?.filterFor(groceries),
-          const ItemFilter(hideDone: true),
+          vault.files['Tick/Lists/Groceries.md'],
+          '$hidden- [ ] milk\n- [ ] eggs\n',
         );
-        expect(settings.state?.filterFor(ListRef.inbox), ItemFilter.all);
-        expect(
-          (await VaultSettingsRepository(vault).read()).filterFor(groceries),
-          const ItemFilter(hideDone: true),
-        );
+        expect(vault.files['Tick/Lists/Inbox.md'], ''); // only that list
 
         await tester.tap(find.text('Hide done items'));
         await tester.pumpAndSettle();
-        expect(settings.state?.filterFor(groceries), ItemFilter.all);
+        expect(tester.widget<Switch>(hideDoneFinder).value, isFalse);
+        expect(
+          vault.files['Tick/Lists/Groceries.md'],
+          '- [ ] milk\n- [ ] eggs\n',
+        );
+      });
+
+      testWidgets('shows what\'s in the file', (tester) async {
+        await openSettings(tester, groceries, hideDone: true);
+        expect(tester.widget<Switch>(hideDoneFinder).value, isTrue);
       });
 
       testWidgets('the Inbox can hide them too', (tester) async {
@@ -289,38 +297,17 @@ void main() {
         await tester.tap(hideDoneFinder);
         await tester.pumpAndSettle();
 
-        expect(
-          settings.state?.filterFor(ListRef.inbox),
-          const ItemFilter(hideDone: true),
-        );
+        expect(vault.files['Tick/Lists/Inbox.md'], hidden);
       });
 
-      testWidgets('follows the list when it\'s renamed', (tester) async {
-        await openSettings(tester, groceries);
-        await tester.tap(hideDoneFinder);
-        await tester.pumpAndSettle();
+      testWidgets('goes with the list when it\'s renamed', (tester) async {
+        await openSettings(tester, groceries, hideDone: true);
         await tester.enterText(find.byType(TextField), 'Shopping');
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
 
-        expect(
-          settings.state?.filterFor(shopping),
-          const ItemFilter(hideDone: true),
-        );
-        expect(settings.state?.filters.keys, [shopping.path]);
+        expect(vault.files['Tick/Lists/Shopping.md'], startsWith(hidden));
         expect(tester.widget<Switch>(hideDoneFinder).value, isTrue);
-      });
-
-      testWidgets('is forgotten when the list is deleted', (tester) async {
-        await openSettings(tester, groceries);
-        await tester.tap(hideDoneFinder);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Delete list'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete list'));
-        await tester.pumpAndSettle();
-
-        expect(settings.state?.filters, isEmpty);
       });
     });
   });

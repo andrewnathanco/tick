@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
-import 'package:tick/models/item_filter.dart';
+import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/list_settings/delete_list_sheet.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
@@ -62,29 +62,8 @@ class ListSettings extends StatelessWidget {
           ],
         ),
         const SettingsHint('Tick opens on the default list.'),
-        SettingsSection(
-          children: [
-            BlocBuilder<VaultSettingsCubit, VaultSettings?>(
-              builder: (context, settings) {
-                final filter = settings?.filterFor(list) ?? ItemFilter.all;
-                void toggle() => _setFilter(
-                  context,
-                  filter.copyWith(hideDone: !filter.hideDone),
-                );
-
-                return SettingsTile(
-                  icon: Icons.visibility_off_outlined,
-                  label: 'Hide done items',
-                  trailing: Switch(
-                    value: filter.hideDone,
-                    onChanged: (_) => toggle(),
-                  ),
-                  onTap: toggle,
-                );
-              },
-            ),
-          ],
-        ),
+        // a fresh one for the new file once renamed
+        _HideDoneSection(key: ValueKey(list.path), list: list),
         const SettingsHint('Items you tick off stay until you leave the list.'),
         // the Inbox is always there, as it's where things land by default
         if (!list.isInbox)
@@ -163,20 +142,56 @@ class ListSettings extends StatelessWidget {
     ));
   }
 
-  Future<void> _setFilter(BuildContext context, ItemFilter filter) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await context.read<VaultSettingsCubit>().setFilter(list, filter)) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t save the setting')),
-      );
-    }
-  }
-
   Future<void> _setDefault(BuildContext context, ListRef list) async {
     final messenger = ScaffoldMessenger.of(context);
     if (!await context.read<VaultSettingsCubit>().setDefaultList(list)) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Couldn\'t save the default list')),
+      );
+    }
+  }
+}
+
+/// The "Hide done items" switch. It's saved in the list's own file, so it
+/// reads and writes that through a [ListCubit] of its own.
+class _HideDoneSection extends StatelessWidget {
+  const _HideDoneSection({super.key, required this.list});
+
+  final ListRef list;
+
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) =>
+        ListCubit(context.read<ListsRepository>(), list.path)..load(),
+    child: SettingsSection(
+      children: [
+        BlocBuilder<ListCubit, ListState>(
+          builder: (context, state) {
+            final hideDone = state.options.hideDone;
+            // not until it's loaded, so it never shows the wrong way round
+            final ready = state.list != null;
+            void toggle() => _set(context, !hideDone);
+
+            return SettingsTile(
+              icon: Icons.visibility_off_outlined,
+              label: 'Hide done items',
+              trailing: Switch(
+                value: hideDone,
+                onChanged: ready ? (_) => toggle() : null,
+              ),
+              onTap: ready ? toggle : null,
+            );
+          },
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _set(BuildContext context, bool hide) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await context.read<ListCubit>().setHideDone(hide)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save the setting')),
       );
     }
   }

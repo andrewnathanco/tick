@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/task_list_format.dart';
-import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/list/item_sheet.dart';
 
@@ -9,21 +8,18 @@ import 'package:tick/screens/list/item_sheet.dart';
 /// checkboxes. Checking one off saves it straight away; tapping its text
 /// opens the item sheet.
 ///
-/// Only items [filter] matches show, except that items ticked off here stay
-/// until the list is left (see [ListState.tickedHere]).
+/// A list that hides done items (see [ListState.options]) still shows the
+/// ones ticked off here, until the list is left (see
+/// [ListState.tickedHere]).
 class TaskListView extends StatelessWidget {
   const TaskListView({
     super.key,
     required this.title,
     this.padding = EdgeInsets.zero,
     this.onTitleTap,
-    this.filter = ItemFilter.all,
   });
 
   final String title;
-
-  /// Which items show.
-  final ItemFilter filter;
 
   /// Makes the title a button with a chevron, e.g. to switch lists.
   final VoidCallback? onTitleTap;
@@ -50,11 +46,11 @@ class TaskListView extends StatelessWidget {
       builder: (context, state) {
         final list = state.list;
         final items = list?.items ?? const [];
+        final options = state.options;
         // numbered as in the whole list, which is how changes find them
         final showing = [
           for (final (index, item) in items.indexed)
-            if (filter.matches(item) || state.wasTickedHere(item))
-              (index, item),
+            if (options.shows(item) || state.wasTickedHere(item)) (index, item),
         ];
 
         return ListView(

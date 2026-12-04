@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
-import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/list/item_sheet.dart';
 import 'package:tick/screens/list/task_list_view.dart';
@@ -19,7 +18,6 @@ void main() {
     WidgetTester tester, {
     VoidCallback? onTitleTap,
     String file = '- [ ] milk\n- [ ] eggs\n',
-    ItemFilter filter = ItemFilter.all,
   }) async {
     vault = InMemoryVaultRepository({'Tick/Lists/Inbox.md': file});
     final inbox = ListCubit(
@@ -34,11 +32,7 @@ void main() {
         home: Scaffold(
           body: BlocProvider.value(
             value: inbox,
-            child: TaskListView(
-              title: 'Inbox',
-              onTitleTap: onTitleTap,
-              filter: filter,
-            ),
+            child: TaskListView(title: 'Inbox', onTitleTap: onTitleTap),
           ),
         ),
       ),
@@ -200,7 +194,7 @@ void main() {
     });
   });
   group('hiding done items', () {
-    const hideDone = ItemFilter(hideDone: true);
+    const hidden = '---\ntick-hide-done: true\n---\n';
 
     testWidgets('shows everything by default', (tester) async {
       await showInbox(tester, file: '- [x] milk\n- [ ] eggs\n');
@@ -209,11 +203,7 @@ void main() {
     });
 
     testWidgets('leaves out items already done', (tester) async {
-      await showInbox(
-        tester,
-        file: '- [x] milk\n- [ ] eggs\n',
-        filter: hideDone,
-      );
+      await showInbox(tester, file: '$hidden- [x] milk\n- [ ] eggs\n');
       expect(find.text('milk'), findsNothing);
       expect(find.text('eggs'), findsOneWidget);
     });
@@ -221,24 +211,20 @@ void main() {
     testWidgets('changes go to the right item past hidden ones', (
       tester,
     ) async {
-      await showInbox(
-        tester,
-        file: '- [x] milk\n- [ ] eggs\n',
-        filter: hideDone,
-      );
+      await showInbox(tester, file: '$hidden- [x] milk\n- [ ] eggs\n');
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [x] milk\n- [x] eggs$updatedStamp\n',
+        '$hidden- [x] milk\n- [x] eggs$updatedStamp\n',
       );
     });
 
     testWidgets('an item ticked off here stays, struck through', (
       tester,
     ) async {
-      await showInbox(tester, filter: hideDone);
+      await showInbox(tester, file: '$hidden- [ ] milk\n- [ ] eggs\n');
       await tester.tap(find.byType(Checkbox).first);
       await tester.pumpAndSettle();
 
@@ -250,7 +236,7 @@ void main() {
     });
 
     testWidgets('says when everything is done', (tester) async {
-      await showInbox(tester, file: '- [x] milk\n', filter: hideDone);
+      await showInbox(tester, file: '$hidden- [x] milk\n');
       expect(find.text('All done'), findsOneWidget);
       expect(find.text('Nothing here yet'), findsNothing);
     });

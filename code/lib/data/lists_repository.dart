@@ -1,5 +1,6 @@
 import 'package:tick/data/task_list_format.dart';
 import 'package:tick/data/vault_repository.dart';
+import 'package:tick/models/list_options.dart';
 import 'package:tick/models/list_ref.dart';
 
 export 'package:tick/models/list_ref.dart';
@@ -221,6 +222,14 @@ class ListsRepository {
         }
         return renamed;
       });
+
+  /// Hides [path]'s done items, or shows them again, by setting
+  /// `tick-hide-done` in its frontmatter (taken out when off). Returns the
+  /// updated list.
+  Future<TaskList> setHideDone(String path, bool hide) => _update(
+    path,
+    (list) => list.setProperty(ListOptions.hideDoneKey, hide ? 'true' : null),
+  );
 
   /// Deletes [list] and everything in it. Throws [ArgumentError] for the
   /// Inbox.

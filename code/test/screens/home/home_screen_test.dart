@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/app/app_cubit.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/commands_repository.dart';
@@ -8,7 +9,7 @@ import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/models/command.dart';
-import 'package:tick/models/item_filter.dart';
+import 'package:tick/models/vault.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
@@ -56,6 +57,12 @@ void main() {
             BlocProvider.value(value: settings),
             BlocProvider.value(value: commands),
             BlocProvider.value(value: device),
+            // settings, opened from the pad, show the open vault
+            BlocProvider(
+              create: (_) => AppCubit(
+                vault: const Vault(id: 'V', name: 'V'),
+              ),
+            ),
           ],
           child: const MaterialApp(home: HomeScreen()),
         ),
@@ -275,8 +282,6 @@ void main() {
   });
 
   group('hiding done items', () {
-    const hideDone = ItemFilter(hideDone: true);
-
     Future<void> switchTo(WidgetTester tester, String list) async {
       await tester.tap(find.byTooltip('Lists'));
       await tester.pumpAndSettle();
@@ -288,8 +293,8 @@ void main() {
       tester,
     ) async {
       await showHome(tester, null);
-      await settings.setFilter(ListRef.inbox, hideDone);
-      await tester.pumpAndSettle();
+      await ListsRepository(vault).setHideDone(ListRef.inbox.path, true);
+      await leaveAndReturn(tester); // picks up the change
 
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
@@ -301,7 +306,7 @@ void main() {
       expect(find.text('All done'), findsOneWidget);
     });
 
-    testWidgets('turning it on hides items done before straight away', (
+    testWidgets('turning it on in settings hides items done before', (
       tester,
     ) async {
       await showHome(tester, null);
@@ -311,9 +316,18 @@ void main() {
       await switchTo(tester, 'Inbox');
       expect(find.text('milk'), findsOneWidget); // done, showing all
 
-      await settings.setFilter(ListRef.inbox, hideDone);
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide done items'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('Hide done items'))).pop();
+      await tester.pumpAndSettle();
+
       expect(find.text('milk'), findsNothing);
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        startsWith('---\ntick-hide-done: true\n---\n'),
+      );
     });
   });
 

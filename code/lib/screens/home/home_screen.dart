@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
-import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
@@ -112,7 +111,12 @@ class _HomeViewState extends State<_HomeView> {
           list: showing,
           onRenamed: _home.show,
         );
-        if (change != null) _home.listDeleted(change);
+        if (change != null) {
+          _home.listDeleted(change);
+        } else {
+          // its settings may have changed (hide done, say)
+          await _list.refresh();
+        }
       case OpenSearchSheet():
         await _openSearch();
       case OpenNewList():
@@ -216,10 +220,6 @@ class _HomeViewState extends State<_HomeView> {
                 key: ValueKey(showing.path), // start each list at the top
                 title: showing.name,
                 onTitleTap: _home.pickList,
-                filter: context.select(
-                  (VaultSettingsCubit settings) =>
-                      settings.state?.filterFor(showing) ?? ItemFilter.all,
-                ),
                 // keep the last items clear of the pad's bottom row
                 padding: const EdgeInsets.only(bottom: _padClearance),
               ),

@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
-import 'package:tick/models/item_filter.dart';
 
 /// The open vault's settings. Null while loading.
 class VaultSettingsCubit extends Cubit<VaultSettings?> {
@@ -26,17 +25,13 @@ class VaultSettingsCubit extends Cubit<VaultSettings?> {
   Future<bool> setDefaultList(ListRef list) =>
       _save(_current.copyWith(defaultList: list));
 
-  /// Sets which of [list]'s items show.
-  Future<bool> setFilter(ListRef list, ItemFilter filter) =>
-      _save(_current.withFilter(list, filter));
-
-  /// Moves [from]'s settings (default, filter) to [to], after a rename:
-  /// they're saved by path.
+  /// Moves the default to [to] if it was [from], after a rename: it's
+  /// saved by path.
   Future<bool> moveList(ListRef from, ListRef to) =>
       _save(_current.movedList(from, to));
 
-  /// Forgets [list]'s settings, after it was deleted. The Inbox takes over
-  /// as the default if it was.
+  /// Hands the default to the Inbox if it was [list], after it was
+  /// deleted.
   Future<bool> forgetList(ListRef list) => _save(_current.withoutList(list));
 
   Future<bool> _save(VaultSettings updated) async {

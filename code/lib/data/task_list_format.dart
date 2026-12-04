@@ -1,3 +1,5 @@
+import 'package:yaml/yaml.dart';
+
 /// One task in a list: `- [ ] Buy milk` or `- [x] Call dentist`, with when
 /// Tick added and last changed it, written as Dataview inline fields:
 /// `- [ ] Buy milk [added:: 2026-12-03T14:32] [updated:: 2026-12-04T09:10]`.
@@ -203,6 +205,85 @@ class TaskList {
     final at = _lineOfItem(index);
     final lines = [..._lines];
     lines[at] = change(lines[at] as _TaskLine);
+    return TaskList._(lines, _lineBreak, _endsWithLineBreak);
+  }
+
+  /// Where the frontmatter is: the lines of its opening and closing `---`,
+  /// or null if the file has none.
+  ({int open, int close})? get _frontmatter {
+    if (_lines.isEmpty || _lines.first.toText() != '---') return null;
+    for (var i = 1; i < _lines.length; i++) {
+      if (_lines[i].toText() == '---') return (open: 0, close: i);
+    }
+    return null;
+  }
+
+  /// The frontmatter's properties (Obsidian's name for them), read as
+  /// YAML. Empty if there's no frontmatter, or it isn't a YAML map.
+  Map<String, Object?> get properties {
+    final block = _frontmatter;
+    if (block == null) return const {};
+    final yaml = _lines
+        .sublist(block.open + 1, block.close)
+        .map((line) => line.toText())
+        .join('\n');
+    try {
+      final parsed = loadYaml(yaml);
+      if (parsed is! Map) return const {};
+      return {
+        for (final MapEntry(:key, :value) in parsed.entries)
+          if (key is String) key: value,
+      };
+    } on YamlException {
+      return const {}; // broken: as if there were none
+    }
+  }
+
+  /// Sets property [key] to [value], a YAML value written as it should
+  /// appear (`true`, `[a, b]`), or removes it if [value] is null. Every
+  /// other line stays as written.
+  ///
+  /// A property already there is replaced along with any lines that
+  /// continue it (an indented list, say); a new one goes at the end of the
+  /// frontmatter. A file without frontmatter gets some, and frontmatter
+  /// left empty is removed.
+  TaskList setProperty(String key, String? value) {
+    final lines = [..._lines];
+    final line = value == null ? null : _RawLine('$key: $value');
+    final block = _frontmatter;
+
+    if (block == null) {
+      if (line == null) return this;
+      lines.insertAll(0, [const _RawLine('---'), line, const _RawLine('---')]);
+      return TaskList._(
+        lines,
+        _lineBreak,
+        _lines.isEmpty || _endsWithLineBreak,
+      );
+    }
+
+    final keyPattern = RegExp('^${RegExp.escape(key)}\\s*:');
+    final start = lines.indexWhere(
+      (line) => keyPattern.hasMatch(line.toText()),
+      block.open + 1,
+    );
+    if (start == -1 || start >= block.close) {
+      if (line != null) lines.insert(block.close, line);
+    } else {
+      // the lines that continue it: indented, or an unindented list
+      var end = start + 1;
+      while (end < block.close) {
+        final text = lines[end].toText();
+        if (!text.startsWith(RegExp(r'[ \t]|- '))) break;
+        end++;
+      }
+      lines.replaceRange(start, end, [?line]);
+    }
+
+    // `---` then `---`: nothing left in it
+    if (lines.length > 1 && lines[1].toText() == '---') {
+      lines.removeRange(0, 2);
+    }
     return TaskList._(lines, _lineBreak, _endsWithLineBreak);
   }
 

@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-04: Hide done lives in frontmatter (version 3)
+
+- `tick-hide-done: true` in the list's frontmatter, written only when on.
+- `tick-filter` stays specced, not built, until criteria are designed.
+- The per-list map in `.tick/lists.json` is gone; `lists.json` holds only
+  the default list.
+
 ## 2026-12-04: Decisions in cubits, effects for the screen
 
 Anything with an event and a change of state lives in a cubit (Cubits, not

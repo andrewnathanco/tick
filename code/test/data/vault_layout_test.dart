@@ -40,8 +40,8 @@ void main() {
     return VaultLayout(vault, migrations: steps);
   }
 
-  test('this Tick is on version 2', () {
-    expect(VaultLayout(InMemoryVaultRepository()).current, 2);
+  test('this Tick is on version 3', () {
+    expect(VaultLayout(InMemoryVaultRepository()).current, 3);
   });
 
   group('version', () {
@@ -124,7 +124,9 @@ void main() {
       vault = InMemoryVaultRepository({
         'Inbox.md': '- [ ] milk\n',
         'Lists/Groceries.md': '- [ ] eggs\n',
-        path: '{"defaultList": "Lists/Groceries.md"}',
+        path:
+            '{"defaultList": "Lists/Groceries.md", '
+            '"lists": {"Lists/Groceries.md": {"filter": {"done": "hide"}}}}',
         '.tick/commands.json':
             '{"commands": [{"id": "a", "name": "A", "chain": [1], '
             '"emoji": "⭐", "action": {"type": "addToList", '
@@ -142,7 +144,12 @@ void main() {
         '.tick/lists.json',
         '.tick/commands.json',
       });
-      expect(vault.files[path], '{\n  "version": 2\n}\n');
+      expect(vault.files[path], '{\n  "version": 3\n}\n');
+      expect(
+        vault.files['Tick/Lists/Groceries.md'],
+        '---\ntick-hide-done: true\n---\n- [ ] eggs\n',
+      );
+      expect(vault.files['.tick/lists.json'], isNot(contains('"lists"')));
       expect(
         vault.files['.tick/lists.json'],
         contains('"defaultList": "Tick/Lists/Groceries.md"'),
