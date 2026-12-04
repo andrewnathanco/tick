@@ -66,10 +66,10 @@ void main() {
 
   /// Drags the button onto dot 10, rests there for [rest], and lets go,
   /// which runs the chain if the dot was added. By default it rests long
-  /// enough for the chain to lock in by holding.
+  /// enough to add the dot, but not to hold on it (which edits instead).
   Future<void> runCommand(
     WidgetTester tester, {
-    Duration rest = const Duration(milliseconds: 1150),
+    Duration rest = const Duration(milliseconds: 100),
   }) async {
     final pad = find.byType(CommandPad);
     final layout = PadLayout(tester.getSize(pad));
@@ -155,6 +155,16 @@ void main() {
     expect(vault.files['Tick/Lists/Books.md'], '');
     expect(find.text('Books'), findsOneWidget); // the title
     expect(find.text('Created "Books"'), findsOneWidget);
+  });
+
+  testWidgets('holding on the last dot edits the command instead', (
+    tester,
+  ) async {
+    await showHome(tester, const OpenListAction('Tick/Lists/Groceries.md'));
+    await runCommand(tester, rest: const Duration(milliseconds: 1150));
+
+    expect(find.text('Edit command'), findsOneWidget);
+    expect(find.text('milk'), findsOneWidget); // still on the Inbox behind
   });
 
   testWidgets('a timing changed in settings applies straight away', (

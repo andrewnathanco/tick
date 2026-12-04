@@ -24,8 +24,8 @@ class CommandPad extends StatefulWidget {
 
   final VoidCallback onTap;
 
-  /// Called with what happened: the list picker or settings opened, or a chain
-  /// locked in.
+  /// Called with what happened: the list picker or settings opened, a chain
+  /// let go of (to run), or a chain held on its last dot (to edit).
   final ValueChanged<PadResult> onResult;
 
   /// The home screen's content, shown behind the pad and hidden while
@@ -44,8 +44,9 @@ class CommandPad extends StatefulWidget {
   /// previous dot to undo the last one.
   final Duration holdDuration;
 
-  /// How long the button must stay on the last registered dot to lock in
-  /// the chain without letting go. (Letting go locks it in straight away.)
+  /// How long the button must stay on the last registered dot to edit the
+  /// chain's command instead of running it. (Letting go runs it straight
+  /// away.)
   final Duration closeDuration;
 
   /// How long the button must stay on the lists or settings cell to open
@@ -66,8 +67,8 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     duration: widget.holdDuration,
   )..addStatusListener(_onHoldStatus);
 
-  /// Fills while the button stays on the last registered dot, then locks in
-  /// the chain.
+  /// Fills while the button stays on the last registered dot, then sends
+  /// the chain to be edited.
   late final _close = AnimationController(
     vsync: this,
     duration: widget.closeDuration,
@@ -214,8 +215,9 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     }
   }
 
-  /// Letting go with a chain in progress locks it in, the same as holding
-  /// on its last dot. With no chain (or back on the X), nothing happens.
+  /// Letting go with a chain in progress sends it to be run, unless holding
+  /// already sent it to be edited. With no chain (or back on the X),
+  /// nothing happens.
   void _onDragEnd() {
     final chain = _chain.state.chain;
     final lockIn = !_locked && chain.isNotEmpty;

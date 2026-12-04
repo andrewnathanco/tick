@@ -90,6 +90,29 @@ void main() {
     });
   });
 
+  group('holding on the last dot', () {
+    test('edits the command', () async {
+      final cubit = await home(action: OpenListAction(groceries.path));
+      await cubit.padResult(const EditCommand([1]));
+      expect(cubit.state.showing, ListRef.inbox); // didn't run it
+      expect(
+        cubit.state.effect,
+        isA<OpenCommandSheet>().having((e) => e.command?.id, 'command', 'go'),
+      );
+    });
+
+    test('offers to make one for a chain with none', () async {
+      final cubit = await home();
+      await cubit.padResult(const EditCommand([5, 6]));
+      expect(
+        cubit.state.effect,
+        isA<OpenCommandSheet>()
+            .having((e) => e.chain, 'chain', [5, 6])
+            .having((e) => e.command, 'command', isNull),
+      );
+    });
+  });
+
   group('commands', () {
     test('open list shows it', () async {
       final cubit = await home(action: OpenListAction(groceries.path));

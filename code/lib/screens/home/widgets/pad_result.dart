@@ -14,7 +14,8 @@ class OpenSearch extends PadResult {
   const OpenSearch();
 }
 
-/// Edits the command that was selected
+/// The chain was held on its last dot: edit its command, or make one for
+/// it if it has none.
 class EditCommand extends PadResult {
   const EditCommand(this.chain);
 
@@ -26,7 +27,7 @@ class OpenSettings extends PadResult {
   const OpenSettings();
 }
 
-/// A chain was locked in: by holding on its last dot, or by letting go.
+/// A chain was let go of: run its command, or offer to make one.
 class LockedIn extends PadResult {
   const LockedIn(this.chain);
 

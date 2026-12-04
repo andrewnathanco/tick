@@ -61,8 +61,12 @@ class HomeCubit extends Cubit<HomeState> {
         _effect(const OpenSearchSheet());
       case EditCommand(:final chain):
         final command = _commands.find(chain);
-        // a chain with no command yet: offer to make one
-        _effect(OpenCommandSheet(command: command));
+        // a chain with no command yet: offer to make one for it
+        _effect(
+          command == null
+              ? OpenCommandSheet(chain: chain)
+              : OpenCommandSheet(command: command),
+        );
       case LockedIn(:final chain):
         final command = _commands.find(chain);
         if (command == null) {

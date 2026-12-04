@@ -38,7 +38,10 @@ class RecordChainScreen extends StatelessWidget {
           closeDuration: feel.lockIn,
           openDuration: feel.open,
           onResult: (result) {
-            if (result case LockedIn(:final chain)) {
+            // letting go or holding on the last dot both record the
+            // chain: there's nothing here to edit
+            if (result
+                case LockedIn(:final chain) || EditCommand(:final chain)) {
               Navigator.of(context).pop(chain);
             }
             // search and settings do nothing here
