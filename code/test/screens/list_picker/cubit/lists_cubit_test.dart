@@ -5,8 +5,8 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/list_picker/cubit/lists_cubit.dart';
 
 void main() {
-  const inbox = ListRef(path: 'Inbox.md', name: 'Inbox');
-  const groceries = ListRef(path: 'Lists/Groceries.md', name: 'Groceries');
+  const inbox = ListRef(path: 'Tick/Lists/Inbox.md', name: 'Inbox');
+  const groceries = ListRef(path: 'Tick/Lists/Groceries.md', name: 'Groceries');
 
   late InMemoryVaultRepository vault;
 
@@ -23,7 +23,7 @@ void main() {
 
   blocTest<ListsCubit, List<ListRef>?>(
     'loads the Inbox and the lists',
-    build: () => cubit({'Lists/Groceries.md': ''}),
+    build: () => cubit({'Tick/Lists/Groceries.md': ''}),
     act: (cubit) => cubit.load(),
     expect: () => [
       [inbox, groceries],
@@ -41,12 +41,12 @@ void main() {
       [inbox],
       [inbox, groceries],
     ],
-    verify: (_) => expect(vault.files['Lists/Groceries.md'], ''),
+    verify: (_) => expect(vault.files['Tick/Lists/Groceries.md'], ''),
   );
 
   blocTest<ListsCubit, List<ListRef>?>(
     'throws for a taken name and keeps the lists',
-    build: () => cubit({'Lists/Groceries.md': ''}),
+    build: () => cubit({'Tick/Lists/Groceries.md': ''}),
     act: (cubit) async {
       await cubit.load();
       await expectLater(cubit.create('groceries'), throwsArgumentError);

@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-04: Lists move to `Tick/Lists/` (version 2)
+
+- Lists in a linked vault's own `Inbox.md` and `Lists/` move too, after
+  the update prompt says which ones.
+- A move never overwrites: if the target holds something else, the moving
+  list takes a free name ("Inbox 2.md").
+- The old `Lists/` folder is left in place, since vaults can't delete
+  folders yet; it's empty unless it held other files.
+
 ## 2026-12-04: Vault versions
 
 - Version 1 is the `.tick/` split alone; the move to `Tick/Lists/` is

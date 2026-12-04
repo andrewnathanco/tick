@@ -264,7 +264,7 @@ void main() {
 
   group('lists', () {
     late CommandsCubit cubit;
-    const groceries = 'Lists/Groceries.md';
+    const groceries = 'Tick/Lists/Groceries.md';
 
     setUp(() => cubit = CommandsCubit(_repository()));
     tearDown(() => cubit.close());
@@ -291,7 +291,7 @@ void main() {
 
     test('finds and deletes the commands using a list', () async {
       final a = await make('A', [10], groceries);
-      final b = await make('B', [9], 'Inbox.md');
+      final b = await make('B', [9], 'Tick/Lists/Inbox.md');
       final c = await make('C', [11], groceries);
 
       expect(cubit.usingList(groceries), [a, c]);
@@ -301,11 +301,11 @@ void main() {
 
     test('moves commands to a renamed list', () async {
       final a = await make('A', [10], groceries);
-      final b = await make('B', [9], 'Inbox.md');
-      await cubit.moveList(groceries, 'Lists/Shopping.md');
+      final b = await make('B', [9], 'Tick/Lists/Inbox.md');
+      await cubit.moveList(groceries, 'Tick/Lists/Shopping.md');
 
       expect(cubit.state, [
-        a.copyWith(action: const AddToListAction('Lists/Shopping.md')),
+        a.copyWith(action: const AddToListAction('Tick/Lists/Shopping.md')),
         b,
       ]);
     });
@@ -315,4 +315,4 @@ void main() {
 CommandsRepository _repository() =>
     CommandsRepository(InMemoryVaultRepository());
 
-const _inbox = OpenListAction('Inbox.md');
+const _inbox = OpenListAction('Tick/Lists/Inbox.md');

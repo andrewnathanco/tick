@@ -9,14 +9,14 @@ void main() {
     name: 'Groceries',
     chain: [10, 7],
     symbol: EmojiSymbol('🛒'),
-    action: OpenListAction('Lists/Groceries.md'),
+    action: OpenListAction('Tick/Lists/Groceries.md'),
   );
   const timer = Command(
     id: 'b',
     name: 'Timer',
     chain: [11, 8, 5],
     symbol: IconSymbol('timer'),
-    action: AddToListAction('Inbox.md'),
+    action: AddToListAction('Tick/Lists/Inbox.md'),
   );
 
   test('has no commands without a file', () async {
@@ -49,7 +49,7 @@ void main() {
   {"id": "x", "name": "No chain", "emoji": "x"},
   {"id": "y", "name": "No symbol", "chain": [10]},
   {"id": "b", "name": "Timer", "chain": [11, 8, 5], "icon": "timer",
-   "action": {"type": "addToList", "list": "Inbox.md"}}
+   "action": {"type": "addToList", "list": "Tick/Lists/Inbox.md"}}
 ]}''',
       }),
     );
@@ -67,7 +67,7 @@ void main() {
 {"commands": [
   {"id": "a", "name": "Old", "chain": [10], "emoji": "a"},
   {"id": "b", "name": "New", "chain": [9], "emoji": "b",
-   "action": {"type": "teleport", "list": "Inbox.md"}}
+   "action": {"type": "teleport", "list": "Tick/Lists/Inbox.md"}}
 ]}''',
       }),
     );

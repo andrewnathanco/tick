@@ -2,6 +2,8 @@
 
 ## Built
 
+- Every list is a file in `Tick/Lists/`, the Inbox included. A list can't
+  be called "Inbox".
 - The **Inbox** is always there and can't be renamed or deleted; quick
   capture goes to the list showing.
 - Lists are created, renamed (from the name field at the top of list
@@ -16,8 +18,6 @@
 
 ## Planned
 
-- Lists move to `Tick/Lists/`, the Inbox included. See
-  [Vault layout](../architecture/vault-layout.md).
 - Each list's settings live in its frontmatter: `tick-hide-done`, and
   `tick-filter`, a list of criteria. See
   [List files](../architecture/list-files.md).

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tick/data/device_settings_repository.dart';
 import 'package:tick/data/folder_access.dart';
+import 'package:tick/data/vault_layout.dart';
 import 'package:tick/data/vaults_repository.dart';
 import 'package:tick/models/vault.dart';
 
@@ -29,9 +30,16 @@ void main() {
     expect(vault.id, 'Personal');
     expect(vault.name, 'Personal');
     expect(
-      File('${temp.path}/Vaults/Personal/Inbox.md').readAsStringSync(),
+      File('${temp.path}/Vaults/Personal/Tick/Lists/Inbox.md')
+          .readAsStringSync(),
       '',
     );
+  });
+
+  test('a new vault is on the current layout version', () async {
+    final vault = await vaults.create('Personal');
+    final layout = VaultLayout(vaults.filesOf(vault));
+    expect(await layout.version(), layout.current);
   });
 
   test('lists vault folders by name, ignoring case', () async {
@@ -66,7 +74,9 @@ void main() {
   group('delete', () {
     test('removes the vault folder and everything in it', () async {
       final vault = await vaults.create('Personal');
-      await vaults.filesOf(vault).write('Lists/Groceries.md', '- [ ] milk\n');
+      await vaults
+          .filesOf(vault)
+          .write('Tick/Lists/Groceries.md', '- [ ] milk\n');
       await vaults.create('Work');
 
       await vaults.delete(vault);
@@ -95,9 +105,12 @@ void main() {
   test('gives access to a vault\'s files', () async {
     final vault = await vaults.create('Personal');
     final files = vaults.filesOf(vault);
-    await files.write('Lists/Groceries.md', '- [ ] milk\n');
-    expect(await files.list(), ['Inbox.md']);
-    expect(await files.read('Lists/Groceries.md'), '- [ ] milk\n');
+    await files.write('Tick/Lists/Groceries.md', '- [ ] milk\n');
+    expect(await files.list('Tick/Lists'), [
+      'Tick/Lists/Groceries.md',
+      'Tick/Lists/Inbox.md',
+    ]);
+    expect(await files.read('Tick/Lists/Groceries.md'), '- [ ] milk\n');
   });
 
   group('pickStartVault', () {
@@ -163,21 +176,23 @@ void main() {
       folders.nextPick = (name: 'Notes', bookmark: 'b');
       final notes = (await vaults.link())!;
 
-      await vaults.filesOf(notes).write('Inbox.md', '- [ ] milk\n');
+      await vaults.filesOf(notes).write('Tick/Lists/Inbox.md', '- [ ] milk\n');
 
-      expect(folders.folders['b']!.files, {'Inbox.md': '- [ ] milk\n'});
+      expect(folders.folders['b']!.files, {
+        'Tick/Lists/Inbox.md': '- [ ] milk\n',
+      });
       expect(Directory('${temp.path}/Vaults').existsSync(), isFalse);
     });
 
     test('removing only forgets the folder, keeping its files', () async {
       folders.nextPick = (name: 'Notes', bookmark: 'b');
       final notes = (await vaults.link())!;
-      await vaults.filesOf(notes).write('Inbox.md', 'x');
+      await vaults.filesOf(notes).write('Tick/Lists/Inbox.md', 'x');
 
       await vaults.delete(notes);
 
       expect(await vaults.list(), isEmpty);
-      expect(folders.folders['b']!.files, {'Inbox.md': 'x'});
+      expect(folders.folders['b']!.files, {'Tick/Lists/Inbox.md': 'x'});
       expect(folders.opened, isEmpty); // let go of
     });
 
@@ -200,7 +215,7 @@ void main() {
       folders.unavailable.add('gone');
       expect(await vaults.isAvailable(gone), isFalse);
       await expectLater(
-        vaults.filesOf(gone).read('Inbox.md'),
+        vaults.filesOf(gone).read('Tick/Lists/Inbox.md'),
         throwsA(isA<FolderUnavailable>()),
       );
     });

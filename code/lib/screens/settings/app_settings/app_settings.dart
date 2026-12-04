@@ -76,6 +76,9 @@ class AppSettings extends StatelessWidget {
             ),
           ],
         ),
+        const SettingsHint(
+          'Pad feel is saved on this device, and applies to every vault.',
+        ),
         // a linked folder is only taken off Tick's list: its files are
         // someone else's (Obsidian's, say), so Tick never deletes them
         if (context.select((AppCubit app) => app.state.vault?.isLinked) ??

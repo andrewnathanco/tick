@@ -5,6 +5,7 @@ import 'package:tick/data/device_settings_repository.dart';
 import 'package:tick/data/folder_access.dart';
 import 'package:tick/data/folder_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
+import 'package:tick/data/vault_layout.dart';
 import 'package:tick/data/local_vault_repository.dart';
 import 'package:tick/data/vault_repository.dart';
 import 'package:tick/models/vault.dart';
@@ -125,7 +126,9 @@ class VaultsRepository {
     }
 
     final vault = Vault(id: clean, name: clean);
-    await filesOf(vault).write(ListsRepository.inboxPath, '');
+    final files = filesOf(vault);
+    await files.write(ListsRepository.inboxPath, '');
+    await VaultLayout(files).stamp(); // new, so nothing to upgrade
     return vault;
   }
 

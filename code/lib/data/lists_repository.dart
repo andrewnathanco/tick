@@ -17,8 +17,8 @@ class ListItemChanged implements Exception {
   String toString() => 'ListItemChanged: $item in $path';
 }
 
-/// The vault's lists: the Inbox, where quick capture goes, and named lists
-/// in the `Lists` folder. Each is a markdown file of tasks.
+/// The vault's lists, all in the `Tick/Lists` folder: the Inbox, where
+/// quick capture goes, and named lists. Each is a markdown file of tasks.
 class ListsRepository {
   /// [now] gives the time items are stamped with; tests pass a fixed one.
   ListsRepository(this._vault, {DateTime Function()? now})
@@ -28,7 +28,7 @@ class ListsRepository {
   final DateTime Function() _now;
 
   static const inboxPath = ListRef.inboxPath;
-  static const listsFolder = 'Lists';
+  static const listsFolder = ListRef.folder;
 
   /// Changes are queued so quick successive edits (two items captured in a
   /// row) never read the same file and overwrite each other.
@@ -40,12 +40,13 @@ class ListsRepository {
     return result;
   }
 
-  /// The Inbox first (even before its file exists), then every list in the
-  /// `Lists` folder, sorted by name ignoring case.
+  /// The Inbox first (even before its file exists), then the other lists,
+  /// sorted by name ignoring case.
   Future<List<ListRef>> lists() async {
     final named = [
       for (final path in await _vault.list(listsFolder))
-        if (path.toLowerCase().endsWith('.md')) ListRef.fromPath(path),
+        if (path.toLowerCase().endsWith('.md') && path != inboxPath)
+          ListRef.fromPath(path),
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     return [ListRef.inbox, ...named];
@@ -181,7 +182,7 @@ class ListsRepository {
     return null;
   }
 
-  /// Creates an empty list called [name] in the `Lists` folder.
+  /// Creates an empty list called [name] in the lists folder.
   ///
   /// Throws [ArgumentError] if [nameProblem] finds a problem with the name.
   Future<ListRef> createList(String name) => _serialized(() async {

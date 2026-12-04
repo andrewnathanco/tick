@@ -89,7 +89,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   /// until the finger lifts.
   bool _locked = false;
 
-  static const _fadeDuration = Duration(milliseconds: 150);
+  static const _fadeDuration = Duration(milliseconds: 100);
 
   @override
   void didUpdateWidget(CommandPad oldWidget) {

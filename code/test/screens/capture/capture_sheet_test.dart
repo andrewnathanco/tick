@@ -14,8 +14,11 @@ void main() {
   // created inside each test, so the repository's queued saves run on the
   // test's simulated clock
   Future<void> openSheet(WidgetTester tester) async {
-    vault = InMemoryVaultRepository({'Inbox.md': '- [ ] milk\n'});
-    inbox = ListCubit(ListsRepository(vault, now: testNow), 'Inbox.md');
+    vault = InMemoryVaultRepository({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+    inbox = ListCubit(
+      ListsRepository(vault, now: testNow),
+      'Tick/Lists/Inbox.md',
+    );
     addTearDown(inbox.close);
     await inbox.load();
 
@@ -47,7 +50,10 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs$addedStamp\n');
+    expect(
+      vault.files['Tick/Lists/Inbox.md'],
+      '- [ ] milk\n- [ ] eggs$addedStamp\n',
+    );
     expect(find.text('Added: eggs'), findsOneWidget);
   });
 
@@ -69,7 +75,7 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(
-      vault.files['Inbox.md'],
+      vault.files['Tick/Lists/Inbox.md'],
       '- [ ] milk\n- [ ] eggs$addedStamp\n- [ ] bread$addedStamp\n',
     );
   });
@@ -82,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      vault.files['Inbox.md'],
+      vault.files['Tick/Lists/Inbox.md'],
       '- [ ] milk\n- [ ] eggs$addedStamp\n- [ ] bread$addedStamp\n'
       '- [ ] jam$addedStamp\n',
     );
@@ -96,6 +102,6 @@ void main() {
     await tester.enterText(find.byType(TextField), '   ');
     await tester.pump();
     expect(addButton(tester).onPressed, isNull);
-    expect(vault.files['Inbox.md'], '- [ ] milk\n');
+    expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk\n');
   });
 }

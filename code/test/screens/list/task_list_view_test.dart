@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
+import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/list/item_sheet.dart';
 import 'package:tick/screens/list/task_list_view.dart';
@@ -18,9 +19,13 @@ void main() {
     WidgetTester tester, {
     VoidCallback? onTitleTap,
     String file = '- [ ] milk\n- [ ] eggs\n',
+    ItemFilter filter = ItemFilter.all,
   }) async {
-    vault = InMemoryVaultRepository({'Inbox.md': file});
-    final inbox = ListCubit(ListsRepository(vault, now: testNow), 'Inbox.md');
+    vault = InMemoryVaultRepository({'Tick/Lists/Inbox.md': file});
+    final inbox = ListCubit(
+      ListsRepository(vault, now: testNow),
+      'Tick/Lists/Inbox.md',
+    );
     addTearDown(inbox.close);
     await inbox.load();
 
@@ -29,7 +34,11 @@ void main() {
         home: Scaffold(
           body: BlocProvider.value(
             value: inbox,
-            child: TaskListView(title: 'Inbox', onTitleTap: onTitleTap),
+            child: TaskListView(
+              title: 'Inbox',
+              onTitleTap: onTitleTap,
+              filter: filter,
+            ),
           ),
         ),
       ),
@@ -48,7 +57,10 @@ void main() {
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [x] milk$updatedStamp\n- [ ] eggs\n');
+    expect(
+      vault.files['Tick/Lists/Inbox.md'],
+      '- [x] milk$updatedStamp\n- [ ] eggs\n',
+    );
     expect(find.text('Delete'), findsNothing);
   });
 
@@ -68,13 +80,13 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [ ] eggs\n');
+    expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] eggs\n');
     expect(find.text('Deleted "milk"'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
+    expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
   });
 
   testWidgets('the undo message goes away on its own', (tester) async {
@@ -94,7 +106,10 @@ void main() {
     await tester.tap(find.text('Mark as done'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Inbox.md'], '- [ ] milk\n- [x] eggs$updatedStamp\n');
+    expect(
+      vault.files['Tick/Lists/Inbox.md'],
+      '- [ ] milk\n- [x] eggs$updatedStamp\n',
+    );
     expect(find.text('Mark as done'), findsNothing); // sheet closed
   });
 
@@ -109,7 +124,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      vault.files['Inbox.md'],
+      vault.files['Tick/Lists/Inbox.md'],
       '- [ ] milk\n- [ ] ten eggs$updatedStamp\n',
     );
     expect(find.text('Delete'), findsNothing); // sheet closed
@@ -162,7 +177,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(vault.files['Inbox.md'], file);
+    expect(vault.files['Tick/Lists/Inbox.md'], file);
   });
 
   group('formatWhen', () {
@@ -182,6 +197,62 @@ void main() {
         formatWhen(DateTime(2025, 12, 31, 14), now: now),
         '31 Dec 2025, 14:00',
       );
+    });
+  });
+  group('hiding done items', () {
+    const hideDone = ItemFilter(hideDone: true);
+
+    testWidgets('shows everything by default', (tester) async {
+      await showInbox(tester, file: '- [x] milk\n- [ ] eggs\n');
+      expect(find.text('milk'), findsOneWidget);
+      expect(find.text('eggs'), findsOneWidget);
+    });
+
+    testWidgets('leaves out items already done', (tester) async {
+      await showInbox(
+        tester,
+        file: '- [x] milk\n- [ ] eggs\n',
+        filter: hideDone,
+      );
+      expect(find.text('milk'), findsNothing);
+      expect(find.text('eggs'), findsOneWidget);
+    });
+
+    testWidgets('changes go to the right item past hidden ones', (
+      tester,
+    ) async {
+      await showInbox(
+        tester,
+        file: '- [x] milk\n- [ ] eggs\n',
+        filter: hideDone,
+      );
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '- [x] milk\n- [x] eggs$updatedStamp\n',
+      );
+    });
+
+    testWidgets('an item ticked off here stays, struck through', (
+      tester,
+    ) async {
+      await showInbox(tester, filter: hideDone);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('milk'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('milk')).style?.decoration,
+        TextDecoration.lineThrough,
+      );
+    });
+
+    testWidgets('says when everything is done', (tester) async {
+      await showInbox(tester, file: '- [x] milk\n', filter: hideDone);
+      expect(find.text('All done'), findsOneWidget);
+      expect(find.text('Nothing here yet'), findsNothing);
     });
   });
 }

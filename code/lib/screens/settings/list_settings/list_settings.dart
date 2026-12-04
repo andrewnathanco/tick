@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
+import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/list_settings/delete_list_sheet.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
@@ -23,8 +24,6 @@ class ListSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -62,15 +61,31 @@ class ListSettings extends StatelessWidget {
             ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Text(
-            'Tick opens on the default list.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+        const SettingsHint('Tick opens on the default list.'),
+        SettingsSection(
+          children: [
+            BlocBuilder<VaultSettingsCubit, VaultSettings?>(
+              builder: (context, settings) {
+                final filter = settings?.filterFor(list) ?? ItemFilter.all;
+                void toggle() => _setFilter(
+                  context,
+                  filter.copyWith(hideDone: !filter.hideDone),
+                );
+
+                return SettingsTile(
+                  icon: Icons.visibility_off_outlined,
+                  label: 'Hide done items',
+                  trailing: Switch(
+                    value: filter.hideDone,
+                    onChanged: (_) => toggle(),
+                  ),
+                  onTap: toggle,
+                );
+              },
             ),
-          ),
+          ],
         ),
+        const SettingsHint('Items you tick off stay until you leave the list.'),
         // the Inbox is always there, as it's where things land by default
         if (!list.isInbox)
           SettingsSection(
@@ -98,10 +113,9 @@ class ListSettings extends StatelessWidget {
       name,
     );
 
-    // the default is saved by path, so it follows the list to its new name
-    if (settings.state?.defaultList == list) {
-      await settings.setDefaultList(renamed);
-    }
+    // the default and filter are saved by path, so they follow the list to
+    // its new name
+    await settings.moveList(list, renamed);
     // and so are commands' lists
     try {
       await commands.moveList(list.path, renamed.path);
@@ -138,9 +152,7 @@ class ListSettings extends StatelessWidget {
       return;
     }
 
-    if (settings.state?.defaultList == list) {
-      await settings.setDefaultList(ListRef.inbox);
-    }
+    await settings.forgetList(list);
     navigator.pop<ListChange>((
       show: settings.state?.defaultList ?? ListRef.inbox,
       message: switch (using.length) {
@@ -149,6 +161,15 @@ class ListSettings extends StatelessWidget {
         final count => 'Deleted "${list.name}" and $count commands',
       },
     ));
+  }
+
+  Future<void> _setFilter(BuildContext context, ItemFilter filter) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await context.read<VaultSettingsCubit>().setFilter(list, filter)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save the setting')),
+      );
+    }
   }
 
   Future<void> _setDefault(BuildContext context, ListRef list) async {

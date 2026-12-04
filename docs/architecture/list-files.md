@@ -2,7 +2,8 @@
 
 ## Lists (Built)
 
-A list is a markdown file. Each task line is an item:
+A list is a markdown file in `Tick/Lists/`, the Inbox included
+(`Tick/Lists/Inbox.md`). Each task line is an item:
 
 ```markdown
 - [ ] Buy milk [added:: 2026-12-03T14:32]

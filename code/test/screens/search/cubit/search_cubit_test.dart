@@ -5,8 +5,8 @@ import 'package:tick/data/task_list_format.dart';
 import 'package:tick/screens/search/cubit/search_cubit.dart';
 
 void main() {
-  const groceries = ListRef(path: 'Lists/Groceries.md', name: 'Groceries');
-  const gifts = ListRef(path: 'Lists/Gift ideas.md', name: 'Gift ideas');
+  const groceries = ListRef(path: 'Tick/Lists/Groceries.md', name: 'Groceries');
+  const gifts = ListRef(path: 'Tick/Lists/Gift ideas.md', name: 'Gift ideas');
 
   late SearchCubit search;
 
@@ -14,9 +14,9 @@ void main() {
     search = SearchCubit(
       ListsRepository(
         InMemoryVaultRepository({
-          'Inbox.md': '- [ ] call mum\n- [x] buy milk\n',
-          'Lists/Groceries.md': '# Shop\n- [ ] Oat milk\n- [ ] eggs\n',
-          'Lists/Gift ideas.md': '- [ ] book for Sam\n',
+          'Tick/Lists/Inbox.md': '- [ ] call mum\n- [x] buy milk\n',
+          'Tick/Lists/Groceries.md': '# Shop\n- [ ] Oat milk\n- [ ] eggs\n',
+          'Tick/Lists/Gift ideas.md': '- [ ] book for Sam\n',
         }),
       ),
     );
@@ -56,7 +56,9 @@ void main() {
 
   test('closing before the lists load is fine', () async {
     final closing = SearchCubit(
-      ListsRepository(InMemoryVaultRepository({'Inbox.md': '- [ ] a\n'})),
+      ListsRepository(
+        InMemoryVaultRepository({'Tick/Lists/Inbox.md': '- [ ] a\n'}),
+      ),
     );
     final loading = closing.load();
     await closing.close();

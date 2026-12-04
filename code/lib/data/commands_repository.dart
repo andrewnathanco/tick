@@ -10,11 +10,11 @@ import 'package:tick/models/command.dart';
 ///   "commands": [
 ///     {
 ///       "id": "k3x9", "name": "Groceries", "chain": [10, 7], "emoji": "🛒",
-///       "action": {"type": "openList", "list": "Lists/Groceries.md"}
+///       "action": {"type": "openList", "list": "Tick/Lists/Groceries.md"}
 ///     },
 ///     {
 ///       "id": "k3xa", "name": "Idea", "chain": [11, 8], "icon": "idea",
-///       "action": {"type": "addToList", "list": "Inbox.md"}
+///       "action": {"type": "addToList", "list": "Tick/Lists/Inbox.md"}
 ///     }
 ///   ]
 /// }

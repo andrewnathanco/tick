@@ -9,13 +9,14 @@ import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/models/command.dart';
+import 'package:tick/models/item_filter.dart';
 import 'package:tick/models/vault.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
 void main() {
-  const groceries = ListRef(path: 'Lists/Groceries.md', name: 'Groceries');
-  const shopping = ListRef(path: 'Lists/Shopping.md', name: 'Shopping');
+  const groceries = ListRef(path: 'Tick/Lists/Groceries.md', name: 'Groceries');
+  const shopping = ListRef(path: 'Tick/Lists/Shopping.md', name: 'Shopping');
 
   late InMemoryVaultRepository vault;
   late VaultSettingsCubit settings;
@@ -32,9 +33,9 @@ void main() {
     Vault open = const Vault(id: 'Personal', name: 'Personal'),
   }) async {
     vault = InMemoryVaultRepository({
-      'Inbox.md': '',
-      'Lists/Groceries.md': '- [ ] milk\n- [ ] eggs\n',
-      'Lists/Work.md': '',
+      'Tick/Lists/Inbox.md': '',
+      'Tick/Lists/Groceries.md': '- [ ] milk\n- [ ] eggs\n',
+      'Tick/Lists/Work.md': '',
     });
     settings = VaultSettingsCubit(VaultSettingsRepository(vault));
     addTearDown(settings.close);
@@ -88,8 +89,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The switch on the tile labelled [label].
+  Finder switchOf(String label) => find.descendant(
+    of: find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
+    matching: find.byType(Switch),
+  );
+
+  final defaultFinder = switchOf('Default list');
+  final hideDoneFinder = switchOf('Hide done items');
+
   Switch defaultSwitch(WidgetTester tester) =>
-      tester.widget<Switch>(find.byType(Switch));
+      tester.widget<Switch>(defaultFinder);
 
   group('list tab', () {
     testWidgets('opens first, with the list\'s name to edit', (tester) async {
@@ -107,12 +117,12 @@ void main() {
       await openSettings(tester, groceries);
       expect(defaultSwitch(tester).value, isFalse);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(defaultFinder);
       await tester.pumpAndSettle();
       expect(settings.state?.defaultList, groceries);
       expect(defaultSwitch(tester).value, isTrue);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(defaultFinder);
       await tester.pumpAndSettle();
       expect(settings.state?.defaultList, ListRef.inbox);
     });
@@ -135,8 +145,8 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
-      expect(vault.files['Lists/Shopping.md'], '- [ ] milk\n- [ ] eggs\n');
-      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
+      expect(vault.files['Tick/Lists/Shopping.md'], '- [ ] milk\n- [ ] eggs\n');
+      expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isFalse);
       expect(settings.state?.defaultList, shopping);
       expect(renamed, shopping);
     });
@@ -153,7 +163,7 @@ void main() {
       expect(find.textContaining('Renamed'), findsNothing); // no message
 
       // and the rest of the tab acts on the renamed list
-      await tester.tap(find.byType(Switch));
+      await tester.tap(defaultFinder);
       await tester.pumpAndSettle();
       expect(settings.state?.defaultList, shopping);
 
@@ -170,9 +180,12 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      expect(renamed, const ListRef(path: 'Lists/Market.md', name: 'Market'));
-      expect(vault.files.keys, contains('Lists/Market.md'));
-      expect(vault.files.keys, isNot(contains('Lists/Shopping.md')));
+      expect(
+        renamed,
+        const ListRef(path: 'Tick/Lists/Market.md', name: 'Market'),
+      );
+      expect(vault.files.keys, contains('Tick/Lists/Market.md'));
+      expect(vault.files.keys, isNot(contains('Tick/Lists/Shopping.md')));
     });
 
     testWidgets('flags a taken name while typing', (tester) async {
@@ -191,7 +204,7 @@ void main() {
 
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(vault.files.containsKey('Lists/Groceries.md'), isTrue);
+      expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isTrue);
       expect(find.text('Settings'), findsOneWidget); // still open
     });
 
@@ -224,7 +237,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Delete list'));
       await tester.pumpAndSettle();
 
-      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
+      expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isFalse);
       expect(settings.state?.defaultList, ListRef.inbox);
       expect(change?.show, ListRef.inbox);
       expect(change?.message, 'Deleted "Groceries"');
@@ -237,8 +250,78 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(vault.files.containsKey('Lists/Groceries.md'), isTrue);
+      expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isTrue);
       expect(find.text('Settings'), findsOneWidget); // still open
+    });
+
+    group('hide done items', () {
+      testWidgets('is off to start with', (tester) async {
+        await openSettings(tester, groceries);
+        expect(tester.widget<Switch>(hideDoneFinder).value, isFalse);
+        expect(settings.state?.filterFor(groceries), ItemFilter.all);
+      });
+
+      testWidgets('turns on and off, and is saved for the list', (
+        tester,
+      ) async {
+        await openSettings(tester, groceries);
+        await tester.tap(hideDoneFinder);
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<Switch>(hideDoneFinder).value, isTrue);
+        expect(
+          settings.state?.filterFor(groceries),
+          const ItemFilter(hideDone: true),
+        );
+        expect(settings.state?.filterFor(ListRef.inbox), ItemFilter.all);
+        expect(
+          (await VaultSettingsRepository(vault).read()).filterFor(groceries),
+          const ItemFilter(hideDone: true),
+        );
+
+        await tester.tap(find.text('Hide done items'));
+        await tester.pumpAndSettle();
+        expect(settings.state?.filterFor(groceries), ItemFilter.all);
+      });
+
+      testWidgets('the Inbox can hide them too', (tester) async {
+        await openSettings(tester, ListRef.inbox);
+        await tester.tap(hideDoneFinder);
+        await tester.pumpAndSettle();
+
+        expect(
+          settings.state?.filterFor(ListRef.inbox),
+          const ItemFilter(hideDone: true),
+        );
+      });
+
+      testWidgets('follows the list when it\'s renamed', (tester) async {
+        await openSettings(tester, groceries);
+        await tester.tap(hideDoneFinder);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Shopping');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        expect(
+          settings.state?.filterFor(shopping),
+          const ItemFilter(hideDone: true),
+        );
+        expect(settings.state?.filters.keys, [shopping.path]);
+        expect(tester.widget<Switch>(hideDoneFinder).value, isTrue);
+      });
+
+      testWidgets('is forgotten when the list is deleted', (tester) async {
+        await openSettings(tester, groceries);
+        await tester.tap(hideDoneFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete list'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete list'));
+        await tester.pumpAndSettle();
+
+        expect(settings.state?.filters, isEmpty);
+      });
     });
   });
 
@@ -247,7 +330,7 @@ void main() {
       await openSettings(
         tester,
         groceries,
-        actions: [const OpenListAction('Lists/Groceries.md')],
+        actions: [const OpenListAction('Tick/Lists/Groceries.md')],
       );
       await tester.enterText(find.byType(TextField), 'Shopping');
       await tester.pump();
@@ -256,7 +339,7 @@ void main() {
 
       expect(
         commands.state.single.action,
-        const OpenListAction('Lists/Shopping.md'),
+        const OpenListAction('Tick/Lists/Shopping.md'),
       );
     });
 
@@ -267,9 +350,9 @@ void main() {
         tester,
         groceries,
         actions: [
-          const OpenListAction('Lists/Groceries.md'),
-          const AddToListAction('Inbox.md'),
-          const AddToListAction('Lists/Groceries.md'),
+          const OpenListAction('Tick/Lists/Groceries.md'),
+          const AddToListAction('Tick/Lists/Inbox.md'),
+          const AddToListAction('Tick/Lists/Groceries.md'),
         ],
       );
       await tester.tap(find.text('Delete list'));
@@ -284,8 +367,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
-      expect(commands.state.single.action, const AddToListAction('Inbox.md'));
+      expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isFalse);
+      expect(
+        commands.state.single.action,
+        const AddToListAction('Tick/Lists/Inbox.md'),
+      );
       expect(change?.message, 'Deleted "Groceries" and 2 commands');
     });
 
@@ -293,14 +379,14 @@ void main() {
       await openSettings(
         tester,
         groceries,
-        actions: [const OpenListAction('Lists/Groceries.md')],
+        actions: [const OpenListAction('Tick/Lists/Groceries.md')],
       );
       await tester.tap(find.text('Delete list'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(vault.files.containsKey('Lists/Groceries.md'), isTrue);
+      expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isTrue);
       expect(commands.state, hasLength(1));
     });
   });

@@ -16,7 +16,10 @@ void main() {
 
   ListCubit inbox([Map<String, String> files = const {}]) {
     vault = InMemoryVaultRepository(files);
-    return ListCubit(ListsRepository(vault, now: testNow), 'Inbox.md');
+    return ListCubit(
+      ListsRepository(vault, now: testNow),
+      'Tick/Lists/Inbox.md',
+    );
   }
 
   test('starts loading', () {
@@ -27,7 +30,7 @@ void main() {
 
   blocTest<ListCubit, ListState>(
     'loads the list',
-    build: () => inbox({'Inbox.md': '- [ ] milk\n'}),
+    build: () => inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'}),
     act: (cubit) => cubit.load(),
     expect: () => [
       hasItems(const [TaskItem('milk')]),
@@ -52,12 +55,13 @@ void main() {
       hasItems(const []),
       hasItems([added('milk')]),
     ],
-    verify: (_) => expect(vault.files['Inbox.md'], '- [ ] milk$addedStamp\n'),
+    verify: (_) =>
+        expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk$addedStamp\n'),
   );
 
   blocTest<ListCubit, ListState>(
     'checks off an item and saves it',
-    build: () => inbox({'Inbox.md': '- [ ] milk\n'}),
+    build: () => inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'}),
     act: (cubit) async {
       await cubit.load();
       await cubit.setDone(0, const TaskItem('milk'), true);
@@ -66,12 +70,13 @@ void main() {
       hasItems(const [TaskItem('milk')]),
       hasItems([TaskItem('milk', done: true, updated: testTime)]),
     ],
-    verify: (_) => expect(vault.files['Inbox.md'], '- [x] milk$updatedStamp\n'),
+    verify: (_) =>
+        expect(vault.files['Tick/Lists/Inbox.md'], '- [x] milk$updatedStamp\n'),
   );
 
   blocTest<ListCubit, ListState>(
     'removes an item',
-    build: () => inbox({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'}),
+    build: () => inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n- [ ] eggs\n'}),
     act: (cubit) async {
       await cubit.load();
       await cubit.remove(0, const TaskItem('milk'));
@@ -84,18 +89,18 @@ void main() {
 
   blocTest<ListCubit, ListState>(
     'reloads when the item changed elsewhere',
-    build: () => inbox({'Inbox.md': '- [ ] milk\n'}),
+    build: () => inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'}),
     act: (cubit) async {
       await cubit.load();
       // edited on another device: milk is gone
-      await vault.write('Inbox.md', '- [ ] bread\n');
+      await vault.write('Tick/Lists/Inbox.md', '- [ ] bread\n');
       await cubit.setDone(0, const TaskItem('milk'), true);
     },
     expect: () => [
       hasItems(const [TaskItem('milk')]),
       hasItems(const [TaskItem('bread')]),
     ],
-    verify: (_) => expect(vault.files['Inbox.md'], '- [ ] bread\n'),
+    verify: (_) => expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] bread\n'),
   );
 
   blocTest<ListCubit, ListState>(
@@ -115,7 +120,7 @@ void main() {
 
   blocTest<ListCubit, ListState>(
     'edits an item',
-    build: () => inbox({'Inbox.md': '- [ ] milk\n'}),
+    build: () => inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'}),
     act: (cubit) async {
       await cubit.load();
       await cubit.edit(0, const TaskItem('milk'), 'oat milk');
@@ -128,7 +133,7 @@ void main() {
 
   blocTest<ListCubit, ListState>(
     'restores a removed item where it was',
-    build: () => inbox({'Inbox.md': '- [ ] milk\n- [ ] eggs\n'}),
+    build: () => inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n- [ ] eggs\n'}),
     act: (cubit) async {
       await cubit.load();
       final line = await cubit.remove(0, const TaskItem('milk'));
@@ -139,6 +144,63 @@ void main() {
       hasItems(const [TaskItem('eggs')]),
       hasItems(const [TaskItem('milk'), TaskItem('eggs')]),
     ],
-    verify: (_) => expect(vault.files['Inbox.md'], '- [ ] milk\n- [ ] eggs\n'),
+    verify: (_) =>
+        expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk\n- [ ] eggs\n'),
   );
+  group('ticked here', () {
+    test('remembers items ticked off, through reloads', () async {
+      final cubit = inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n- [x] eggs\n'});
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.setDone(0, const TaskItem('milk'), true);
+      await cubit.load(); // as after the file check sees Tick's own save
+
+      final [milk, eggs] = cubit.state.list!.items;
+      expect(cubit.state.wasTickedHere(milk), isTrue);
+      expect(cubit.state.wasTickedHere(eggs), isFalse); // done before
+    });
+
+    test('forgets an item ticked back on', () async {
+      final cubit = inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.setDone(0, const TaskItem('milk'), true);
+      await cubit.setDone(0, cubit.state.list!.items.first, false);
+
+      expect(cubit.state.tickedHere, isEmpty);
+    });
+
+    test('follows an item ticked here when it\'s edited', () async {
+      final cubit = inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.setDone(0, const TaskItem('milk'), true);
+      await cubit.edit(0, cubit.state.list!.items.first, 'oat milk');
+
+      final [item] = cubit.state.list!.items;
+      expect(item.text, 'oat milk');
+      expect(cubit.state.wasTickedHere(item), isTrue);
+    });
+
+    test('an item put back after removing is still ticked here', () async {
+      final cubit = inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.setDone(0, const TaskItem('milk'), true);
+      final line = await cubit.remove(0, cubit.state.list!.items.first);
+      await cubit.restore(0, line!);
+
+      expect(cubit.state.wasTickedHere(cubit.state.list!.items.first), isTrue);
+    });
+
+    test('a failed tick isn\'t remembered', () async {
+      final cubit = inbox({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      addTearDown(cubit.close);
+      await cubit.load();
+      await vault.write('Tick/Lists/Inbox.md', '- [ ] bread\n');
+      await cubit.setDone(0, const TaskItem('milk'), true);
+
+      expect(cubit.state.tickedHere, isEmpty);
+    });
+  });
 }

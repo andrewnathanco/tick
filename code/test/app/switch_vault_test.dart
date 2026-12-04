@@ -104,7 +104,7 @@ void main() {
           name: 'From the iPad',
           chain: [10],
           symbol: EmojiSymbol('📱'),
-          action: OpenListAction('Inbox.md'),
+          action: OpenListAction('Tick/Lists/Inbox.md'),
         ),
       ]),
     );

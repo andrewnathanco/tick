@@ -6,6 +6,7 @@ import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/models/command.dart';
+import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
@@ -289,6 +290,10 @@ class _HomeScreenState extends State<HomeScreen> {
               key: ValueKey(_current.path), // start each list at the top
               title: _current.name,
               onTitleTap: _pickList,
+              filter: context.select(
+                (VaultSettingsCubit settings) =>
+                    settings.state?.filterFor(_current) ?? ItemFilter.all,
+              ),
               // keep the last items clear of the pad's bottom row
               padding: EdgeInsets.only(bottom: _padClearance),
             ),

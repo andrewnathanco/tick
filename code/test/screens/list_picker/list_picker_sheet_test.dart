@@ -6,7 +6,7 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
 
 void main() {
-  const inbox = ListRef(path: 'Inbox.md', name: 'Inbox');
+  const inbox = ListRef(path: 'Tick/Lists/Inbox.md', name: 'Inbox');
 
   late InMemoryVaultRepository vault;
   ListRef? picked;
@@ -15,9 +15,9 @@ void main() {
   // simulated clock
   Future<void> openPicker(WidgetTester tester) async {
     vault = InMemoryVaultRepository({
-      'Inbox.md': '',
-      'Lists/Groceries.md': '',
-      'Lists/Work.md': '',
+      'Tick/Lists/Inbox.md': '',
+      'Tick/Lists/Groceries.md': '',
+      'Tick/Lists/Work.md': '',
     });
     picked = null;
 
@@ -55,7 +55,7 @@ void main() {
     await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();
 
-    expect(picked, const ListRef(path: 'Lists/Work.md', name: 'Work'));
+    expect(picked, const ListRef(path: 'Tick/Lists/Work.md', name: 'Work'));
   });
 
   testWidgets('filters by what is typed, ignoring case', (tester) async {
@@ -84,8 +84,8 @@ void main() {
     await tester.tap(find.text('Create "Books"'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Lists/Books.md'], '');
-    expect(picked, const ListRef(path: 'Lists/Books.md', name: 'Books'));
+    expect(vault.files['Tick/Lists/Books.md'], '');
+    expect(picked, const ListRef(path: 'Tick/Lists/Books.md', name: 'Books'));
   });
 
   testWidgets('the keyboard opens an exact match instead of creating', (

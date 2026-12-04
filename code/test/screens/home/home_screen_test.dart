@@ -8,6 +8,7 @@ import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/models/command.dart';
+import 'package:tick/models/item_filter.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
@@ -21,15 +22,16 @@ import '../../helpers/clock.dart';
 void main() {
   late InMemoryVaultRepository vault;
   late DeviceSettingsCubit device;
+  late VaultSettingsCubit settings;
 
   /// The home screen on the Inbox, with one command on dot 10 that does
   /// [action] (none if null, as if saved before actions existed).
   Future<void> showHome(WidgetTester tester, CommandAction? action) async {
     vault = InMemoryVaultRepository({
-      'Inbox.md': '- [ ] milk\n',
-      'Lists/Groceries.md': '- [ ] eggs\n',
+      'Tick/Lists/Inbox.md': '- [ ] milk\n',
+      'Tick/Lists/Groceries.md': '- [ ] eggs\n',
     });
-    final settings = VaultSettingsCubit(VaultSettingsRepository(vault));
+    settings = VaultSettingsCubit(VaultSettingsRepository(vault));
     final commands = CommandsCubit(CommandsRepository(vault));
     device = fakeDeviceSettings();
     addTearDown(settings.close);
@@ -85,7 +87,7 @@ void main() {
   }
 
   testWidgets('open list switches to that list', (tester) async {
-    await showHome(tester, const OpenListAction('Lists/Groceries.md'));
+    await showHome(tester, const OpenListAction('Tick/Lists/Groceries.md'));
     expect(find.text('milk'), findsOneWidget);
 
     await runCommand(tester);
@@ -97,7 +99,7 @@ void main() {
   testWidgets('add to list captures there without leaving the list', (
     tester,
   ) async {
-    await showHome(tester, const AddToListAction('Lists/Groceries.md'));
+    await showHome(tester, const AddToListAction('Tick/Lists/Groceries.md'));
     await runCommand(tester);
     expect(find.text('Add to Groceries'), findsOneWidget);
 
@@ -106,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      vault.files['Lists/Groceries.md'],
+      vault.files['Tick/Lists/Groceries.md'],
       '- [ ] eggs\n- [ ] bread$addedStamp\n',
     );
     await tester.tapAt(const Offset(10, 10)); // close the sheet
@@ -115,11 +117,11 @@ void main() {
   });
 
   testWidgets('a list deleted outside Tick gives a message', (tester) async {
-    await showHome(tester, const OpenListAction('Lists/Gone.md'));
+    await showHome(tester, const OpenListAction('Tick/Lists/Gone.md'));
     await runCommand(tester);
 
     expect(find.text('"Gone" no longer exists'), findsOneWidget);
-    expect(vault.files.containsKey('Lists/Gone.md'), isFalse);
+    expect(vault.files.containsKey('Tick/Lists/Gone.md'), isFalse);
   });
 
   testWidgets('a command without an action opens its settings', (tester) async {
@@ -150,7 +152,7 @@ void main() {
     await tester.tap(find.text('Create list'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Lists/Books.md'], '');
+    expect(vault.files['Tick/Lists/Books.md'], '');
     expect(find.text('Books'), findsOneWidget); // the title
     expect(find.text('Created "Books"'), findsOneWidget);
   });
@@ -158,7 +160,7 @@ void main() {
   testWidgets('a timing changed in settings applies straight away', (
     tester,
   ) async {
-    await showHome(tester, const OpenListAction('Lists/Groceries.md'));
+    await showHome(tester, const OpenListAction('Tick/Lists/Groceries.md'));
     // dots now take 300 ms to select; the drag rests on one for 100
     await device.setPadFeel(const PadFeel(hold: Duration(milliseconds: 300)));
     await tester.pump();
@@ -185,10 +187,13 @@ void main() {
 
   group('coming back to the app', () {
     testWidgets('shows changes made to the list outside Tick', (tester) async {
-      await showHome(tester, const OpenListAction('Inbox.md'));
+      await showHome(tester, const OpenListAction('Tick/Lists/Inbox.md'));
       expect(find.text('milk'), findsOneWidget);
 
-      await vault.write('Inbox.md', '- [ ] milk\n- [ ] eggs\n'); // Obsidian
+      await vault.write(
+        'Tick/Lists/Inbox.md',
+        '- [ ] milk\n- [ ] eggs\n',
+      ); // Obsidian
       await leaveAndReturn(tester);
 
       expect(find.text('eggs'), findsOneWidget);
@@ -197,16 +202,16 @@ void main() {
     testWidgets('moves to the Inbox if the list was deleted outside Tick', (
       tester,
     ) async {
-      await showHome(tester, const OpenListAction('Lists/Groceries.md'));
+      await showHome(tester, const OpenListAction('Tick/Lists/Groceries.md'));
       await runCommand(tester); // now on Groceries
       expect(find.text('eggs'), findsOneWidget);
 
-      await vault.delete('Lists/Groceries.md');
+      await vault.delete('Tick/Lists/Groceries.md');
       await leaveAndReturn(tester);
 
       expect(find.text('Inbox'), findsOneWidget);
       expect(find.text('"Groceries" was deleted'), findsOneWidget);
-      expect(vault.files.containsKey('Lists/Groceries.md'), isFalse);
+      expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isFalse);
     });
   });
 
@@ -216,7 +221,7 @@ void main() {
       // the first check notes the file's time
       await tester.pump(const Duration(seconds: 2));
 
-      await vault.write('Inbox.md', '- [ ] milk\n- [ ] eggs\n');
+      await vault.write('Tick/Lists/Inbox.md', '- [ ] milk\n- [ ] eggs\n');
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
@@ -226,11 +231,11 @@ void main() {
     testWidgets('moves to the Inbox if the list is deleted outside Tick', (
       tester,
     ) async {
-      await showHome(tester, const OpenListAction('Lists/Groceries.md'));
+      await showHome(tester, const OpenListAction('Tick/Lists/Groceries.md'));
       await runCommand(tester); // now on Groceries
       await tester.pump(const Duration(seconds: 2));
 
-      await vault.delete('Lists/Groceries.md');
+      await vault.delete('Tick/Lists/Groceries.md');
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
@@ -247,7 +252,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
 
-      await vault.write('Inbox.md', '- [ ] milk\n- [ ] eggs\n');
+      await vault.write('Tick/Lists/Inbox.md', '- [ ] milk\n- [ ] eggs\n');
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
@@ -256,6 +261,49 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.text('eggs'), findsOneWidget);
+    });
+  });
+
+  group('hiding done items', () {
+    const hideDone = ItemFilter(hideDone: true);
+
+    Future<void> switchTo(WidgetTester tester, String list) async {
+      await tester.tap(find.byTooltip('Lists'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(list).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an item ticked off stays until you leave the list', (
+      tester,
+    ) async {
+      await showHome(tester, null);
+      await settings.setFilter(ListRef.inbox, hideDone);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(find.text('milk'), findsOneWidget);
+
+      await switchTo(tester, 'Groceries');
+      await switchTo(tester, 'Inbox');
+      expect(find.text('milk'), findsNothing);
+      expect(find.text('All done'), findsOneWidget);
+    });
+
+    testWidgets('turning it on hides items done before straight away', (
+      tester,
+    ) async {
+      await showHome(tester, null);
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await switchTo(tester, 'Groceries');
+      await switchTo(tester, 'Inbox');
+      expect(find.text('milk'), findsOneWidget); // done, showing all
+
+      await settings.setFilter(ListRef.inbox, hideDone);
+      await tester.pumpAndSettle();
+      expect(find.text('milk'), findsNothing);
     });
   });
 
@@ -299,7 +347,7 @@ void main() {
     // has a new place
     skip: true,
     (tester) async {
-      await showHome(tester, const OpenListAction('Inbox.md'));
+      await showHome(tester, const OpenListAction('Tick/Lists/Inbox.md'));
       await tester.tap(find.byTooltip('Search'));
       await tester.pumpAndSettle();
 
@@ -315,7 +363,7 @@ void main() {
       // deleting from there works on the list it came from
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      expect(vault.files['Lists/Groceries.md'], isNot(contains('eggs')));
+      expect(vault.files['Tick/Lists/Groceries.md'], isNot(contains('eggs')));
       expect(find.text('Groceries'), findsOneWidget); // now on Groceries
     },
   );

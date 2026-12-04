@@ -92,3 +92,24 @@ class SettingsTile extends StatelessWidget {
     );
   }
 }
+
+/// Small print under a [SettingsSection], explaining it.
+class SettingsHint extends StatelessWidget {
+  const SettingsHint(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}

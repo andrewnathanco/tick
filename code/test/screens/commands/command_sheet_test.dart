@@ -24,7 +24,7 @@ void main() {
     Command? command,
     List<int> chain = const [],
   }) async {
-    final vault = InMemoryVaultRepository({'Lists/Groceries.md': ''});
+    final vault = InMemoryVaultRepository({'Tick/Lists/Groceries.md': ''});
     commands = CommandsCubit(CommandsRepository(vault));
     addTearDown(commands.close);
     if (command != null) {
@@ -32,7 +32,7 @@ void main() {
         name: command.name,
         chain: command.chain,
         symbol: command.symbol,
-        action: command.action ?? const OpenListAction('Inbox.md'),
+        action: command.action ?? const OpenListAction('Tick/Lists/Inbox.md'),
       );
       command = commands.state.single;
     }
@@ -105,7 +105,7 @@ void main() {
     expect(commands.state.single.name, 'Notes');
     expect(
       commands.state.single.action,
-      const OpenListAction('Lists/Groceries.md'),
+      const OpenListAction('Tick/Lists/Groceries.md'),
     );
     expect(commands.state.single.chain, [10, 7]);
     expect(commands.state.single.symbol, const EmojiSymbol('📝'));
@@ -234,7 +234,7 @@ void main() {
 
     expect(
       commands.state.single.action,
-      const AddToListAction('Lists/Groceries.md'),
+      const AddToListAction('Tick/Lists/Groceries.md'),
     );
   });
 

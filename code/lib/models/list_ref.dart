@@ -5,8 +5,11 @@ class ListRef {
   /// The list at [path], named after its file.
   ListRef.fromPath(this.path) : name = _nameOf(path);
 
+  /// The folder every list is in, the Inbox included.
+  static const folder = 'Tick/Lists';
+
   /// Where the Inbox lives: quick capture's default, always there.
-  static const inboxPath = 'Inbox.md';
+  static const inboxPath = '$folder/Inbox.md';
 
   static const inbox = ListRef(path: inboxPath, name: 'Inbox');
 
@@ -17,7 +20,7 @@ class ListRef {
         : file;
   }
 
-  /// e.g. `Inbox.md` or `Lists/Groceries.md`.
+  /// e.g. `Tick/Lists/Inbox.md` or `Tick/Lists/Groceries.md`.
   final String path;
 
   /// The file name without `.md`, e.g. `Groceries`.
