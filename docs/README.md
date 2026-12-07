@@ -23,6 +23,8 @@ How Tick works and where it's heading. Each page marks what's **Built**,
 - [Views](features/views.md): filtered lists drawn from other lists.
 - [Command pad](features/command-pad.md): the drag-to-command grid.
 - [Commands](features/commands.md): saved chains and their actions.
+- [Imports](features/imports.md): bringing lists in from other apps,
+  starting with Samsung Notes.
 
 ## Keeping track
 

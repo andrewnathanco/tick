@@ -23,6 +23,13 @@
 - Quick capture while a view is showing.
 - Whether a list and a view can share a name.
 
+## Imports
+
+- How lines that aren't checklist items come in, and whether a note
+  becomes one list. See [Imports](features/imports.md).
+- Samsung Notes: whether its text export keeps checklist ticks, or
+  `.sdocx` has to be read.
+
 ## Elsewhere
 
 - Where search goes now the pad's lists button has its place.
