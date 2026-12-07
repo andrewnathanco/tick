@@ -2,12 +2,43 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/data/commands_repository.dart';
 import 'package:tick/models/command.dart';
+import 'package:tick/screens/home/widgets/pad_layer.dart';
 
-/// The open vault's commands: loads them, and saves every change.
+/// The open vault's commands: loads them, and saves every change. Also
+/// what each layer of the pad offers after a command picks a target.
 class CommandsCubit extends Cubit<List<Command>> {
   CommandsCubit(this._commands, [super.initial = const []]);
 
   final CommandsRepository _commands;
+
+  /// Where each target action sits, the same for every target of its kind.
+  /// Not saved yet: every vault uses the defaults.
+  final ActionLayout layout = const ActionLayout();
+
+  /// The choices in the layer after [path] (see [PadLayers]): the actions
+  /// for what the chain's command picks. Null if it picks nothing, or
+  /// [path] is already a layer deep (deeper layers are planned).
+  Map<int, PadChoice>? layerAfter(PadPath path) {
+    if (path.picks.isNotEmpty) return null;
+    final target = find(path.chain)?.action?.target;
+    if (target == null) return null;
+    return {
+      for (final MapEntry(key: dot, value: action)
+          in layout.forKind(target.kind).entries)
+        dot: (icon: action.icon, label: action.label),
+    };
+  }
+
+  /// What [path] runs: the chain's command's action, or for a picked
+  /// target, the action picked on it. Null if the chain has no command, or
+  /// nothing is on the dot picked.
+  CommandAction? actionFor(PadPath path) {
+    final action = find(path.chain)?.action;
+    if (path.picks.isEmpty) return action;
+    final target = action?.target;
+    if (target == null || path.picks.length > 1) return null;
+    return layout.forKind(target.kind)[path.picks.single]?.on(target);
+  }
 
   Future<void> load() async {
     try {

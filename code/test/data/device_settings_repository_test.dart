@@ -54,6 +54,17 @@ void main() {
     expect(await settings.readPadFeel(), const PadFeel());
   });
 
+  test('saves and reads back the layer hold', () async {
+    await settings.writePadFeel(
+      const PadFeel(layer: Duration(milliseconds: 250)),
+    );
+    expect(
+      (await settings.readPadFeel()).layer,
+      const Duration(milliseconds: 250),
+    );
+    expect(file.readAsStringSync(), contains('"layerMs": 250'));
+  });
+
   group('theme mode', () {
     test('follows the system without a file, or for anything else', () async {
       expect(await settings.readThemeMode(), ThemeMode.system);

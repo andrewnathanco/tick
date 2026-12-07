@@ -27,6 +27,12 @@
 - Samsung Notes: whether its text export keeps checklist ticks, or
   `.sdocx` has to be read.
 
+## Command layers
+
+- Holding to edit inside a layer: move the action to another dot, or
+  nothing? (Phase 2 in [Commands](features/commands.md#phases).)
+- Where actions are arranged: the commands sheet, or on the pad itself.
+
 ## Elsewhere
 
 - Where search goes now the pad's lists button has its place.

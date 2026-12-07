@@ -318,4 +318,88 @@ void main() {
       ],
     );
   });
+
+  group('layers', () {
+    test('locking in a layer fixes the chain', () {
+      final cubit = ChainCubit()
+        ..register(near)
+        ..lockLayer();
+      addTearDown(cubit.close);
+
+      expect(cubit.state.inLayer, isTrue);
+      expect(cubit.state.depth, 1);
+      expect(cubit.canRegister(mid), isFalse);
+      expect(cubit.previousCell, isNull);
+      cubit
+        ..register(mid)
+        ..undo();
+      expect(cubit.state.chain, [near]);
+    });
+
+    test('there\'s no layer to lock in without a chain', () {
+      final cubit = ChainCubit()..lockLayer();
+      addTearDown(cubit.close);
+      expect(cubit.state.inLayer, isFalse);
+    });
+
+    test('picks a dot in the layer, and picking again replaces it', () {
+      final cubit = ChainCubit()
+        ..register(near)
+        ..lockLayer()
+        ..pick(far);
+      addTearDown(cubit.close);
+      expect(cubit.state.pick, far);
+      expect(cubit.state.path.chain, [near]);
+      expect(cubit.state.path.picks, [far]);
+
+      cubit.pick(midLeft);
+      expect(cubit.state.picks, [midLeft]);
+    });
+
+    test('nothing is picked before a layer is locked in', () {
+      final cubit = ChainCubit()
+        ..register(near)
+        ..pick(far);
+      addTearDown(cubit.close);
+      expect(cubit.state.picks, isEmpty);
+    });
+
+    test('a next layer waits for a pick in the one showing', () {
+      final cubit = ChainCubit()
+        ..register(near)
+        ..lockLayer()
+        ..lockLayer();
+      addTearDown(cubit.close);
+      expect(cubit.state.depth, 1);
+
+      cubit
+        ..pick(far)
+        ..lockLayer()
+        ..pick(mid);
+      expect(cubit.state.depth, 2);
+      expect(cubit.state.picks, [far, mid]);
+    });
+
+    test('moving keeps the layer and picks', () {
+      final cubit = ChainCubit()
+        ..register(near)
+        ..lockLayer()
+        ..pick(far)
+        ..enter(mid);
+      addTearDown(cubit.close);
+      expect(cubit.state.chain, [near]);
+      expect(cubit.state.picks, [far]);
+      expect(cubit.state.depth, 1);
+    });
+
+    test('reset leaves the layers', () {
+      final cubit = ChainCubit()
+        ..register(near)
+        ..lockLayer()
+        ..reset();
+      addTearDown(cubit.close);
+      expect(cubit.state.inLayer, isFalse);
+      expect(cubit.state.picks, isEmpty);
+    });
+  });
 }

@@ -5,6 +5,7 @@ import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/command_grid.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
+import 'package:tick/screens/home/widgets/pad_layer.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
 
@@ -17,7 +18,9 @@ class CommandPad extends StatefulWidget {
     this.child,
     this.nextDots,
     this.completions,
+    this.layers,
     this.holdDuration = const Duration(milliseconds: 10),
+    this.layerDuration = const Duration(milliseconds: 200),
     this.closeDuration = const Duration(milliseconds: 1000),
     this.openDuration = const Duration(milliseconds: 30),
   });
@@ -25,7 +28,8 @@ class CommandPad extends StatefulWidget {
   final VoidCallback onTap;
 
   /// Called with what happened: the list picker or settings opened, a chain
-  /// let go of (to run), or a chain held on its last dot (to edit).
+  /// let go of (to run, with any dots picked in layers after it), or a
+  /// chain held on its last dot (to edit).
   final ValueChanged<PadResult> onResult;
 
   /// The home screen's content, shown behind the pad and hidden while
@@ -40,9 +44,20 @@ class CommandPad extends StatefulWidget {
   /// each. Those dots show the command's symbol.
   final Map<int, Command> Function(List<int> chain)? completions;
 
+  /// What each layer after the chain offers (see [PadLayers]). A chain
+  /// held on its last dot for [layerDuration] locks in the layer after it,
+  /// if this gives one. Without it, there are no layers.
+  final PadLayers? layers;
+
   /// How long the button must stay on a dot to register it, or on the
-  /// previous dot to undo the last one.
+  /// previous dot to undo the last one. In a layer, how long to stay on a
+  /// dot to pick it.
   final Duration holdDuration;
+
+  /// How long the button must stay on the last registered dot to lock in
+  /// the layer after the chain, when [layers] gives one. Shorter than
+  /// [closeDuration]: holding on still edits.
+  final Duration layerDuration;
 
   /// How long the button must stay on the last registered dot to edit the
   /// chain's command instead of running it. (Letting go runs it straight
@@ -69,10 +84,10 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
 
   /// Fills while the button stays on the last registered dot, then sends
   /// the chain to be edited.
-  late final _close = AnimationController(
-    vsync: this,
-    duration: widget.closeDuration,
-  )..addStatusListener(_onCloseStatus);
+  late final _close =
+      AnimationController(vsync: this, duration: widget.closeDuration)
+        ..addListener(_onCloseTick)
+        ..addStatusListener(_onCloseStatus);
 
   /// Fills while the button stays on lists or settings, then opens it.
   late final _open = AnimationController(
@@ -85,6 +100,9 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   final _button = ValueNotifier(Offset.zero);
 
   bool _revealed = false;
+
+  /// The choices in the layer showing, once one is locked in.
+  Map<int, PadChoice>? _choices;
 
   /// Set once a chain locks in: the button goes home and ignores movement
   /// until the finger lifts.
@@ -127,6 +145,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
       _hold.reset();
       _close.reset();
       _chain.reset();
+      if (_choices != null) setState(() => _choices = null);
     }
 
     if (cell != null) HapticFeedback.selectionClick();
@@ -148,6 +167,14 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
       return;
     }
 
+    // in a layer: hold on one of its dots to pick it
+    if (_chain.state.inLayer) {
+      if ((_choices?.containsKey(cell) ?? false) && cell != _chain.state.pick) {
+        _hold.forward();
+      }
+      return;
+    }
+
     if (_chain.canRegister(cell) || cell == _chain.previousCell) {
       _hold.forward();
     } else {
@@ -157,6 +184,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
 
   void _startCloseIfOnLastDot() {
     final chain = _chain.state.chain;
+    if (_chain.state.inLayer) return;
     if (chain.isNotEmpty && _chain.state.currentCell == chain.last) {
       _close.forward(from: 0);
     }
@@ -166,6 +194,13 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     if (status != AnimationStatus.completed) return;
     final cell = _chain.state.currentCell;
     if (cell == null) return;
+
+    if (_chain.state.inLayer) {
+      _chain.pick(cell);
+      HapticFeedback.mediumImpact();
+      _hold.reset();
+      return;
+    }
 
     if (cell == _chain.previousCell) {
       _chain.undo();
@@ -179,6 +214,23 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     _startCloseIfOnLastDot();
   }
 
+  /// Locks in the layer after the chain once the hold on its last dot
+  /// passes [CommandPad.layerDuration], if the chain's command picks
+  /// something. The hold carries on toward editing.
+  void _onCloseTick() {
+    final state = _chain.state;
+    if (state.inLayer || state.chain.isEmpty) return;
+    if (state.currentCell != state.chain.last) return;
+    final held = widget.closeDuration * _close.value;
+    if (held < widget.layerDuration) return;
+    final choices = widget.layers?.call(state.path);
+    if (choices == null) return;
+
+    HapticFeedback.mediumImpact();
+    _chain.lockLayer();
+    setState(() => _choices = choices);
+  }
+
   void _onCloseStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
     HapticFeedback.heavyImpact();
@@ -190,6 +242,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     setState(() {
       _locked = true;
       _revealed = false;
+      _choices = null;
     });
     widget.onResult(EditCommand(chain));
   }
@@ -206,6 +259,7 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     setState(() {
       _locked = true;
       _revealed = false;
+      _choices = null;
     });
 
     if (cell == PadLayout.settingsCell) {
@@ -215,16 +269,17 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     }
   }
 
-  /// Letting go with a chain in progress sends it to be run, unless holding
-  /// already sent it to be edited. With no chain (or back on the X),
-  /// nothing happens.
+  /// Letting go with a chain in progress sends it to be run, with the dot
+  /// picked in each layer after it, unless holding already sent it to be
+  /// edited. With no chain (or back on the X), nothing happens.
   void _onDragEnd() {
-    final chain = _chain.state.chain;
+    final ChainState(:chain, :picks) = _chain.state;
     final lockIn = !_locked && chain.isNotEmpty;
 
     setState(() {
       _revealed = false;
       _locked = false;
+      _choices = null;
     });
     _hold.reset();
     _close.reset();
@@ -233,9 +288,13 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
 
     if (lockIn) {
       HapticFeedback.mediumImpact();
-      widget.onResult(LockedIn(chain));
+      widget.onResult(LockedIn(chain, picks: picks));
     }
   }
+
+  /// Where on the hold ring the layer locks in, from 0 to 1.
+  double get _layerMark =>
+      widget.layerDuration.inMicroseconds / widget.closeDuration.inMicroseconds;
 
   @override
   Widget build(BuildContext context) {
@@ -272,6 +331,11 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
                   button: _button,
                   nextDots: widget.nextDots,
                   completions: widget.completions,
+                  choices: _choices,
+                  layerMark: _layerMark,
+                  canLockLayer: widget.layers == null
+                      ? null
+                      : (path) => widget.layers!(path) != null,
                 ),
               ),
               Positioned(

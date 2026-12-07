@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-07: Layered commands: a generic pad, typed targets
+
+- The pad's engine knows only layers of dots. A command can pick a
+  **target**, and a medium hold on its last dot locks in a layer of the
+  **actions** that take that kind of target.
+- Letting go on a target without picking an action runs its default
+  (Open, for a list).
+- Actions sit on the **same dots for every target of a kind** (A). Extras
+  per target, on the free dots (C), are kept for later; the saved shape
+  leaves room for them.
+- The layer hold is a mark partway along the edit ring, and a Pad feel
+  setting (default 400 ms, always at least 100 ms before editing).
+- No vault update for existing Open and Add commands: Tick is in beta
+  with no users yet, so they stay as they are.
+
+**Why:** A generic engine lets new targets (views, items) and actions
+plug in without touching the gesture code. Fixed dots per action keep the
+movement for "add" the same for every list, which is what makes a
+gesture pad fast. One ring with a mark keeps a single hold on the dot,
+rather than a new gesture to learn.
+
 ## 2026-12-07: Colors by role, palettes per vault, light and dark per device
 
 - Every color comes from a Material color role. `ColorRole` lists the

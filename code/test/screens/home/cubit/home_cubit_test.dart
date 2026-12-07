@@ -211,4 +211,42 @@ void main() {
       );
     });
   });
+
+  group('picked lists', () {
+    const pick = SelectListAction('Tick/Lists/Groceries.md');
+
+    test('letting go without picking an action opens the list', () async {
+      final cubit = await home(action: pick);
+      await cubit.padResult(const LockedIn([1]));
+      expect(cubit.state.showing, groceries);
+    });
+
+    test('runs the action picked on the list', () async {
+      final cubit = await home(action: pick);
+      await cubit.padResult(
+        LockedIn([1], picks: [TargetAction.add.defaultDot]),
+      );
+      expect(
+        cubit.state.effect,
+        isA<OpenCapture>().having((e) => e.list, 'list', groceries),
+      );
+      expect(cubit.state.showing, ListRef.inbox); // stays put
+    });
+
+    test('a pick with no action on it does nothing', () async {
+      final cubit = await home(action: pick);
+      await cubit.padResult(const LockedIn([1], picks: [0]));
+      expect(cubit.state.effect, isNull);
+      expect(cubit.state.showing, ListRef.inbox);
+    });
+
+    test('a picked list deleted elsewhere says so', () async {
+      final cubit = await home(action: pick);
+      await vault.delete('Tick/Lists/Groceries.md');
+      await cubit.padResult(
+        LockedIn([1], picks: [TargetAction.add.defaultDot]),
+      );
+      expect(cubit.state.effect, isA<ShowMessage>());
+    });
+  });
 }

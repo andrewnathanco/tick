@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/chain_painter.dart';
 import 'package:tick/components/symbol_view.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
+import 'package:tick/screens/home/widgets/pad_layer.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
 /// Draws the command pad's cells: 15 chain dots, then lists, X and
@@ -23,6 +26,9 @@ class CommandGrid extends StatelessWidget {
     required this.button,
     this.nextDots,
     this.completions,
+    this.choices,
+    this.layerMark,
+    this.canLockLayer,
   });
 
   final PadLayout layout;
@@ -52,6 +58,17 @@ class CommandGrid extends StatelessWidget {
   /// each. Those dots show the command's symbol instead of a plain dot.
   final Map<int, Command> Function(List<int> chain)? completions;
 
+  /// The choices in the layer showing, by dot, once one is locked in. Those
+  /// dots show the choice; the rest fade back.
+  final Map<int, PadChoice>? choices;
+
+  /// Where on the hold ring a layer locks in, from 0 to 1. Marked on the
+  /// ring while holding on a chain that has a layer after it.
+  final double? layerMark;
+
+  /// Whether a layer can be locked in after a path, to mark the ring.
+  final bool Function(PadPath path)? canLockLayer;
+
   static const _duration = Duration(milliseconds: 100);
   static const closeIconShrink = 25;
 
@@ -62,17 +79,30 @@ class CommandGrid extends StatelessWidget {
     return BlocBuilder<ChainCubit, ChainState>(
       buildWhen: (previous, current) =>
           previous.currentCell != current.currentCell ||
-          previous.chain != current.chain,
+          previous.chain != current.chain ||
+          previous.depth != current.depth ||
+          previous.picks != current.picks,
       builder: (context, state) {
         final current = state.currentCell;
         final registered = state.chain.toSet();
         final lastDot = state.chain.isEmpty ? null : state.chain.last;
         final cubit = context.read<ChainCubit>();
-        final suggested = nextDots?.call(state.chain) ?? const <int>{};
+        final layer = state.inLayer ? choices : null;
+        // in a layer, its choices replace the hints toward commands
+        final suggested = layer != null
+            ? const <int>{}
+            : nextDots?.call(state.chain) ?? const <int>{};
         // from the first dot on: one-dot commands complete from an empty
         // chain (the dots are hidden until the button is dragged anyway)
-        final completing =
-            completions?.call(state.chain) ?? const <int, Command>{};
+        final completing = layer != null
+            ? const <int, Command>{}
+            : completions?.call(state.chain) ?? const <int, Command>{};
+        final mark =
+            !state.inLayer &&
+                lastDot != null &&
+                (canLockLayer?.call(state.path) ?? false)
+            ? layerMark
+            : null;
         final visits = <int, int>{};
         for (final cell in state.chain) {
           visits[cell] = (visits[cell] ?? 0) + 1;
@@ -123,23 +153,32 @@ class CommandGrid extends StatelessWidget {
                 // dots never take taps, so the content behind stays usable
                 IgnorePointer(
                   child: _fade(
-                    // dots that can't come next are faded
+                    // dots that can't come next are faded; in a layer,
+                    // all but its choices
                     AnimatedOpacity(
-                      opacity:
-                          registered.contains(cell) || cubit.canRegister(cell)
-                          ? 1
-                          : 0.4,
+                      opacity: switch (layer) {
+                        final layer? when layer.containsKey(cell) => 1,
+                        _? => registered.contains(cell) ? 0.3 : 0.12,
+                        null when registered.contains(cell) => 1,
+                        null when cubit.canRegister(cell) => 1,
+                        null => 0.4,
+                      },
                       duration: _duration,
                       child: AnimatedSwitcher(
                         duration: _duration,
                         transitionBuilder: (child, animation) =>
                             ScaleTransition(scale: animation, child: child),
-                        child: switch (completing[cell]) {
-                          final command? => SymbolView(
+                        child: switch ((layer?[cell], completing[cell])) {
+                          (final choice?, _) => _ChoiceView(
+                            choice,
+                            key: ValueKey(('choice', cell)),
+                            picked: state.pick == cell,
+                          ),
+                          (_, final command?) => SymbolView(
                             command.symbol,
                             key: ValueKey(command.id),
                           ),
-                          null => AnimatedContainer(
+                          _ => AnimatedContainer(
                             key: const ValueKey('dot'),
                             duration: _duration,
                             width: _dotSize(
@@ -229,8 +268,9 @@ class CommandGrid extends StatelessWidget {
                 ),
               ),
 
-            // the lock-in ring: larger, in a different color, on the last
-            // dot while the button stays there
+            // the edit ring: larger, in a different color, on the last
+            // dot while the button stays there. When a layer can be locked
+            // in on the way, a mark shows where
             if (lastDot != null)
               _cell(
                 lastDot,
@@ -241,10 +281,21 @@ class CommandGrid extends StatelessWidget {
                         ? const SizedBox()
                         : SizedBox.square(
                             dimension: 64,
-                            child: CircularProgressIndicator(
-                              value: closeProgress.value,
-                              strokeWidth: 3,
-                              color: colors.tertiary,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                CircularProgressIndicator(
+                                  value: closeProgress.value,
+                                  strokeWidth: 3,
+                                  color: colors.tertiary,
+                                ),
+                                if (mark != null)
+                                  _RingMark(
+                                    at: mark,
+                                    reached: closeProgress.value >= mark,
+                                    color: colors.tertiary,
+                                  ),
+                              ],
                             ),
                           ),
                   ),
@@ -343,6 +394,83 @@ class CommandGrid extends StatelessWidget {
       width: size.width,
       height: size.height,
       child: Center(child: child),
+    );
+  }
+}
+
+/// A choice in a layer: its icon in a circle, filled once picked, with its
+/// label below.
+class _ChoiceView extends StatelessWidget {
+  const _ChoiceView(this.choice, {super.key, required this.picked});
+
+  final PadChoice choice;
+  final bool picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
+      children: [
+        AnimatedContainer(
+          duration: CommandGrid._duration,
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: picked ? colors.primary : colors.primaryContainer,
+          ),
+          child: Icon(
+            choice.icon,
+            size: 22,
+            color: picked ? colors.onPrimary : colors.onPrimaryContainer,
+          ),
+        ),
+        Text(
+          choice.label,
+          style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurface),
+        ),
+      ],
+    );
+  }
+}
+
+/// A dot on the edit ring, [at] (0 to 1) of the way round from the top:
+/// where a layer locks in. Filled once [reached].
+class _RingMark extends StatelessWidget {
+  const _RingMark({
+    required this.at,
+    required this.reached,
+    required this.color,
+  });
+
+  final double at;
+  final bool reached;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final angle = at * 2 * math.pi - math.pi / 2;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final radius = constraints.biggest.shortestSide / 2;
+        return Transform.translate(
+          offset: Offset(math.cos(angle), math.sin(angle)) * radius,
+          child: Center(
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: reached ? color : Theme.of(context).colorScheme.surface,
+                border: Border.all(color: color, width: 2),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

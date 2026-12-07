@@ -67,13 +67,18 @@ class HomeCubit extends Cubit<HomeState> {
               ? OpenCommandSheet(chain: chain)
               : OpenCommandSheet(command: command),
         );
-      case LockedIn(:final chain):
+      case LockedIn(:final chain, picks: []):
         final command = _commands.find(chain);
         if (command == null) {
           // a chain with no command yet: offer to make one
           _effect(OpenCommandSheet(chain: chain));
         } else {
           await run(command);
+        }
+      case LockedIn(:final path):
+        // an action picked on the chain's target
+        if (_commands.actionFor(path) case final action?) {
+          await runAction(action);
         }
     }
   }
@@ -83,7 +88,16 @@ class HomeCubit extends Cubit<HomeState> {
       case null:
         // saved before actions existed: open it to choose one
         _effect(OpenCommandSheet(command: command));
-      case OpenListAction(:final listPath):
+      case final action:
+        await runAction(action);
+    }
+  }
+
+  /// Does what [action] does.
+  Future<void> runAction(CommandAction action) async {
+    switch (action) {
+      // letting go on a list picked for the next layer opens it
+      case OpenListAction(:final listPath) || SelectListAction(:final listPath):
         if (await _existing(listPath) case final list?) show(list);
       case AddToListAction(:final listPath):
         if (await _existing(listPath) case final list?) {

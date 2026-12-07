@@ -64,6 +64,10 @@ class CommandsRepository {
   ) => switch (action) {
     OpenListAction(:final listPath) => {'type': 'openList', 'list': listPath},
     AddToListAction(:final listPath) => {'type': 'addToList', 'list': listPath},
+    SelectListAction(:final listPath) => {
+      'type': 'selectList',
+      'list': listPath,
+    },
     CreateListAction() => {'type': 'createList'},
   };
 
@@ -74,6 +78,7 @@ class CommandsRepository {
     return switch (json['type']) {
       'openList' when list is String => OpenListAction(list),
       'addToList' when list is String => AddToListAction(list),
+      'selectList' when list is String => SelectListAction(list),
       'createList' => const CreateListAction(),
       _ => null,
     };

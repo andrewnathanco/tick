@@ -24,7 +24,8 @@ class _PadFeelSettingsState extends State<PadFeelSettings> {
 
   Future<void> _save(PadFeel feel) async {
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _feel = feel);
+    // brought within range, as it's saved (actions before editing)
+    setState(() => _feel = feel.clamped());
     if (!await context.read<DeviceSettingsCubit>().setPadFeel(feel)) {
       messenger.showSnackBar(
         const SnackBar(
@@ -53,8 +54,19 @@ class _PadFeelSettingsState extends State<PadFeelSettings> {
           onChangeEnd: (value) => _save(_feel.copyWith(hold: value)),
         ),
         _TimingSlider(
-          label: 'Lock in a chain',
-          hint: 'How long to hold on the last dot to finish.',
+          label: 'Show a list\'s actions',
+          hint:
+              'How long to hold on the last dot of a command that picks a '
+              'list, to show what to do with it. Always shorter than editing.',
+          value: _feel.layer,
+          range: PadFeel.layerRange,
+          onChanged: (value) =>
+              setState(() => _feel = _feel.copyWith(layer: value)),
+          onChangeEnd: (value) => _save(_feel.copyWith(layer: value)),
+        ),
+        _TimingSlider(
+          label: 'Edit a command',
+          hint: 'How long to hold on the last dot to edit its command.',
           value: _feel.lockIn,
           range: PadFeel.lockInRange,
           onChanged: (value) =>

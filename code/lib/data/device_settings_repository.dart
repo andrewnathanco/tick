@@ -11,7 +11,7 @@ import 'package:tick/models/vault.dart';
 ///
 /// ```json
 /// {
-///   "pad": {"holdMs": 10, "lockInMs": 1000, "openMs": 30},
+///   "pad": {"holdMs": 10, "layerMs": 400, "lockInMs": 1000, "openMs": 30},
 ///   "themeMode": "dark",
 ///   "lastVault": "Personal",
 ///   "linkedVaults": [
@@ -41,6 +41,7 @@ class DeviceSettingsRepository {
     return const PadFeel()
         .copyWith(
           hold: ms('holdMs'),
+          layer: ms('layerMs'),
           lockIn: ms('lockInMs'),
           open: ms('openMs'),
         )
@@ -51,6 +52,7 @@ class DeviceSettingsRepository {
   Future<void> writePadFeel(PadFeel feel) => _update(
     (json) => json['pad'] = {
       'holdMs': feel.hold.inMilliseconds,
+      'layerMs': feel.layer.inMilliseconds,
       'lockInMs': feel.lockIn.inMilliseconds,
       'openMs': feel.open.inMilliseconds,
     },

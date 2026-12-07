@@ -46,6 +46,12 @@ class _ActionChoices extends StatelessWidget {
     return SettingsSection(
       children: [
         SettingsTile(
+          icon: SelectListAction.kindIcon,
+          label: SelectListAction.label,
+          trailing: tick(current is SelectListAction),
+          onTap: () => _pickList(context, SelectListAction.new),
+        ),
+        SettingsTile(
           icon: OpenListAction.kindIcon,
           label: OpenListAction.label,
           trailing: tick(current is OpenListAction),

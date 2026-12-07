@@ -90,4 +90,23 @@ void main() {
     expect(await commands.read(), [create]);
     expect(vault.files[CommandsRepository.path], contains('"createList"'));
   });
+
+  test('saves and reads back a command that picks a list', () async {
+    final vault = InMemoryVaultRepository();
+    final commands = CommandsRepository(vault);
+    const pick = Command(
+      id: 'p',
+      name: 'Groceries',
+      chain: [10, 7],
+      symbol: EmojiSymbol('🛒'),
+      action: SelectListAction('Tick/Lists/Groceries.md'),
+    );
+    await commands.write([pick]);
+
+    expect(await commands.read(), [pick]);
+    expect(
+      vault.files[CommandsRepository.path],
+      contains('"type": "selectList"'),
+    );
+  });
 }

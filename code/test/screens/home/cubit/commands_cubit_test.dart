@@ -310,6 +310,85 @@ void main() {
       ]);
     });
   });
+
+  group('layers', () {
+    const pick = Command(
+      id: 'pick',
+      name: 'Groceries',
+      chain: [10, 7],
+      symbol: EmojiSymbol('🛒'),
+      action: SelectListAction('Tick/Lists/Groceries.md'),
+    );
+    const open = Command(
+      id: 'open',
+      name: 'Open work',
+      chain: [11, 8],
+      symbol: EmojiSymbol('💼'),
+      action: OpenListAction('Tick/Lists/Work.md'),
+    );
+
+    late CommandsCubit cubit;
+    setUp(() => cubit = CommandsCubit(_repository(), const [pick, open]));
+    tearDown(() => cubit.close());
+
+    test('a command that picks a list has a layer of its actions', () {
+      expect(cubit.layerAfter((chain: [10, 7], picks: [])), {
+        TargetAction.open.defaultDot: (
+          icon: TargetAction.open.icon,
+          label: 'Open',
+        ),
+        TargetAction.add.defaultDot: (
+          icon: TargetAction.add.icon,
+          label: 'Add',
+        ),
+      });
+    });
+
+    test('other commands, and chains without one, have none', () {
+      expect(cubit.layerAfter((chain: [11, 8], picks: [])), isNull);
+      expect(cubit.layerAfter((chain: [1], picks: [])), isNull);
+    });
+
+    test('there\'s no layer after a pick, yet', () {
+      expect(
+        cubit.layerAfter((
+          chain: [10, 7],
+          picks: [TargetAction.add.defaultDot],
+        )),
+        isNull,
+      );
+    });
+
+    test('works out the action picked on the list', () {
+      expect(
+        cubit.actionFor((chain: [10, 7], picks: [TargetAction.add.defaultDot])),
+        const AddToListAction('Tick/Lists/Groceries.md'),
+      );
+      expect(
+        cubit.actionFor((
+          chain: [10, 7],
+          picks: [TargetAction.open.defaultDot],
+        )),
+        const OpenListAction('Tick/Lists/Groceries.md'),
+      );
+    });
+
+    test('with no pick, the command\'s own action', () {
+      expect(
+        cubit.actionFor((chain: [10, 7], picks: [])),
+        const SelectListAction('Tick/Lists/Groceries.md'),
+      );
+      expect(
+        cubit.actionFor((chain: [11, 8], picks: [])),
+        const OpenListAction('Tick/Lists/Work.md'),
+      );
+    });
+
+    test('nothing for a pick with no action on it', () {
+      expect(cubit.actionFor((chain: [10, 7], picks: [0])), isNull);
+      expect(cubit.actionFor((chain: [11, 8], picks: [4])), isNull);
+    });
+  });
 }
 
 CommandsRepository _repository() =>

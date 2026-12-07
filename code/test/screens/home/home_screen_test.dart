@@ -75,21 +75,34 @@ void main() {
   /// Drags the button onto dot 10, rests there for [rest], and lets go,
   /// which runs the chain if the dot was added. By default it rests long
   /// enough to add the dot, but not to hold on it (which edits instead).
+  ///
+  /// With [pick], it moves on to that dot after resting and rests there
+  /// before letting go: picking it, if a layer was locked in.
   Future<void> runCommand(
     WidgetTester tester, {
     Duration rest = const Duration(milliseconds: 100),
+    int? pick,
+    bool letGo = true,
   }) async {
     final pad = find.byType(CommandPad);
     final layout = PadLayout(tester.getSize(pad));
     Offset at(Offset point) => tester.getTopLeft(pad) + point;
 
     final gesture = await tester.startGesture(at(layout.home));
-    for (var step = 1; step <= 10; step++) {
-      final point = Offset.lerp(layout.home, layout.centerOf(10), step / 10)!;
-      await gesture.moveTo(at(point));
-      await tester.pump(const Duration(milliseconds: 16));
+    Future<void> moveTo(Offset from, Offset to) async {
+      for (var step = 1; step <= 10; step++) {
+        await gesture.moveTo(at(Offset.lerp(from, to, step / 10)!));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
     }
+
+    await moveTo(layout.home, layout.centerOf(10));
     await tester.pump(rest);
+    if (pick != null) {
+      await moveTo(layout.centerOf(10), layout.centerOf(pick));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    if (!letGo) return;
     await gesture.up();
     await tester.pumpAndSettle();
   }
@@ -173,6 +186,69 @@ void main() {
 
     expect(find.text('Edit command'), findsOneWidget);
     expect(find.text('milk'), findsOneWidget); // still on the Inbox behind
+  });
+
+  group('a command that picks a list', () {
+    const pick = SelectListAction('Tick/Lists/Groceries.md');
+
+    testWidgets('letting go straight away opens the list', (tester) async {
+      await showHome(tester, pick);
+      await runCommand(tester);
+
+      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('eggs'), findsOneWidget);
+    });
+
+    testWidgets('holding shows its actions', (tester) async {
+      await showHome(tester, pick);
+      await runCommand(
+        tester,
+        rest: const Duration(milliseconds: 500),
+        letGo: false,
+      );
+
+      expect(find.text('Add'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('picking Add captures into the list', (tester) async {
+      await showHome(tester, pick);
+      await runCommand(
+        tester,
+        rest: const Duration(milliseconds: 500),
+        pick: TargetAction.add.defaultDot,
+      );
+
+      expect(find.text('Add to Groceries'), findsOneWidget);
+    });
+
+    testWidgets('letting go without picking opens the list', (tester) async {
+      await showHome(tester, pick);
+      await runCommand(tester, rest: const Duration(milliseconds: 500));
+
+      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('Add'), findsNothing); // the layer's gone
+    });
+
+    testWidgets('holding on still edits the command', (tester) async {
+      await showHome(tester, pick);
+      await runCommand(tester, rest: const Duration(milliseconds: 1150));
+
+      expect(find.text('Edit command'), findsOneWidget);
+    });
+
+    testWidgets('a command that doesn\'t pick a list has no actions', (
+      tester,
+    ) async {
+      await showHome(tester, const OpenListAction('Tick/Lists/Groceries.md'));
+      await runCommand(
+        tester,
+        rest: const Duration(milliseconds: 500),
+        letGo: false,
+      );
+
+      expect(find.text('Add'), findsNothing);
+    });
   });
 
   testWidgets('a timing changed in settings applies straight away', (

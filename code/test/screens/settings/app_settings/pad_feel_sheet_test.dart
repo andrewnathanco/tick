@@ -50,13 +50,27 @@ void main() {
 
   testWidgets('dragging a slider saves the new timing', (tester) async {
     await openSheet(tester);
-    // the lock-in slider, all the way to the right
-    await tester.drag(find.byType(Slider).at(1), const Offset(800, 0));
+    // the edit slider, all the way to the right
+    await tester.drag(find.byType(Slider).at(2), const Offset(800, 0));
     await tester.pumpAndSettle();
 
     expect(device.state.lockIn, const Duration(milliseconds: 2000));
     expect(saved.saved?.lockIn, const Duration(milliseconds: 2000));
     expect(find.text('2000 ms'), findsOneWidget);
+  });
+
+  testWidgets('showing a list\'s actions stays shorter than editing', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    // the actions slider, all the way to the right (1500 ms), past the
+    // default edit hold (1000 ms)
+    await tester.drag(find.byType(Slider).at(1), const Offset(800, 0));
+    await tester.pumpAndSettle();
+
+    expect(device.state.layer, const Duration(milliseconds: 900));
+    expect(saved.saved?.layer, const Duration(milliseconds: 900));
+    expect(find.text('900 ms'), findsOneWidget);
   });
 
   testWidgets('resets to the defaults', (tester) async {

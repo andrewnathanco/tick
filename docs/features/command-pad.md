@@ -17,7 +17,30 @@ The main button sits at the bottom of the home screen.
 - Dragging onto **lists** or **settings** and holding, or tapping them,
   opens the list picker or settings. Letting go on X cancels.
 
-How long each hold takes (add a dot, hold to edit, open) is the **pad feel**,
+## Layers (Built)
+
+A command can **pick a target** (for now, a list) instead of doing
+something straight away. Holding on its last dot then locks in a **layer**
+showing what can be done to the target.
+
+- **One ring, two stops.** Holding on the last dot fills the edit ring. A
+  mark on the ring shows where the layer locks in, when the chain's
+  command picks a target. Passing the mark locks in the layer, with a
+  buzz. Holding on to the end of the ring still edits the command.
+- In the layer, the chain is fixed. The layer's dots show their actions
+  (icon and name); every other dot fades. **Rest on an action to pick
+  it**, and let go to run it. Picking another replaces it.
+- **Letting go without picking** runs the target's default, which opens
+  a list. So does letting go before the layer locks in.
+- Going back to the X cancels everything, layers included.
+
+The pad itself only knows dots: it reports the chain and the dot picked in
+each layer (`PadPath`). What a path means is worked out from the commands
+(`CommandsCubit.layerAfter` and `actionFor`). See
+[Commands](commands.md#targets-and-their-actions).
+
+How long each hold takes (add a dot, show actions, hold to edit, open) is the
+**pad feel**,
 set in the app settings. It's saved per device, not per vault, since it
 depends on the hand and the phone. The app settings say so under the
 Command pad section.
