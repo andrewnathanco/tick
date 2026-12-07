@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
+import 'package:tick/models/app_symbol.dart';
+import 'package:tick/models/list_options.dart';
 
 /// An item that matched, and where it is.
 typedef ItemHit = ({ListRef list, TaskItem item});
@@ -31,6 +33,14 @@ class SearchCubit extends Cubit<List<(ListRef, TaskList)>?> {
       }
     }
     if (!isClosed) emit(all);
+  }
+
+  /// The icon to show for [list]: its own, or the default.
+  AppSymbol iconFor(ListRef list) {
+    for (final (ref, contents) in state ?? const <(ListRef, TaskList)>[]) {
+      if (ref == list) return ListOptions.of(contents).iconFor(list);
+    }
+    return ListOptions.defaultIcon(list);
   }
 
   /// Lists and items containing [query], ignoring case. Nothing for an empty

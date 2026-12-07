@@ -16,7 +16,7 @@ void main() {
   Future<void> openPicker(WidgetTester tester) async {
     vault = InMemoryVaultRepository({
       'Tick/Lists/Inbox.md': '',
-      'Tick/Lists/Groceries.md': '',
+      'Tick/Lists/Groceries.md': '---\ntick-icon: "🛒"\n---\n',
       'Tick/Lists/Work.md': '',
     });
     picked = null;
@@ -48,6 +48,13 @@ void main() {
     expect(find.text('Groceries'), findsOneWidget);
     expect(find.text('Work'), findsOneWidget);
     expect(find.text('New list'), findsOneWidget);
+  });
+
+  testWidgets('shows each list\'s icon, or the default', (tester) async {
+    await openPicker(tester);
+    expect(find.text('🛒'), findsOneWidget); // Groceries
+    expect(find.byIcon(Icons.inbox_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.list), findsOneWidget); // Work
   });
 
   testWidgets('picks a list', (tester) async {

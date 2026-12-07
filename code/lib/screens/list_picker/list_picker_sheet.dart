@@ -1,11 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/components/app_sheet.dart';
+import 'package:tick/components/symbol_view.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/list_picker/cubit/lists_cubit.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
 
-/// Opens the list picker, with [current] ticked. Returns the list picked or
+/// Opens the list picker, with [current] ticked. Each list shows its icon. Returns the list picked or
 /// created, or null if the sheet was dismissed.
 Future<ListRef?> showListPicker(
   BuildContext context, {
@@ -64,7 +65,7 @@ class _ListPickerState extends State<ListPicker> {
 
   /// The keyboard's done key: open the list with that name, or create it.
   void _submit() {
-    final lists = context.read<ListsCubit>().state;
+    final lists = context.read<ListsCubit>().state?.lists;
     if (lists == null || _name.isEmpty) return;
     final exact = _exact(lists);
     exact != null ? Navigator.of(context).pop(exact) : _create();
@@ -125,14 +126,15 @@ class _ListPickerState extends State<ListPicker> {
               style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
             ),
           ),
-        BlocBuilder<ListsCubit, List<ListRef>?>(
-          builder: (context, lists) {
-            if (lists == null) {
+        BlocBuilder<ListsCubit, ListChoices?>(
+          builder: (context, choices) {
+            if (choices == null) {
               return const Padding(
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               );
             }
+            final lists = choices.lists;
             return ListenableBuilder(
               listenable: _query,
               builder: (context, _) {
@@ -147,9 +149,11 @@ class _ListPickerState extends State<ListPicker> {
                         children: [
                           for (final list in matches)
                             SettingsTile(
-                              icon: list.isInbox
-                                  ? Icons.inbox_outlined
-                                  : Icons.list,
+                              leading: SymbolView(
+                                choices.iconFor(list),
+                                size: 24,
+                                color: colors.onSurface,
+                              ),
                               label: list.name,
                               trailing: list == widget.current
                                   ? Icon(Icons.check, color: colors.primary)

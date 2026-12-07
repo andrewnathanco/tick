@@ -4,7 +4,7 @@ import 'package:tick/components/app_button.dart';
 import 'package:tick/components/app_sheet.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/models/command.dart';
-import 'package:tick/screens/home/widgets/command_symbol_view.dart';
+import 'package:tick/components/symbol_view.dart';
 
 /// Asks whether to delete [list] and everything in it, along with
 /// [commands], the commands that use it. Returns true if the user confirmed.
@@ -81,7 +81,7 @@ class _DeleteListFormState extends State<_DeleteListForm> {
             children: [
               for (final command in widget.commands)
                 Chip(
-                  avatar: CommandSymbolView(command.symbol, size: 18),
+                  avatar: SymbolView(command.symbol, size: 18),
                   label: Text(command.name),
                 ),
             ],

@@ -1,6 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tick/components/symbol_view.dart';
 import 'package:tick/data/task_list_format.dart';
+import 'package:tick/models/app_symbol.dart';
+import 'package:tick/models/list_options.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/list/item_sheet.dart';
 
@@ -15,11 +18,16 @@ class TaskListView extends StatelessWidget {
   const TaskListView({
     super.key,
     required this.title,
+    this.defaultIcon,
     this.padding = EdgeInsets.zero,
     this.onTitleTap,
   });
 
   final String title;
+
+  /// Shown before the title when the list has no icon of its own (see
+  /// [ListOptions.icon]). With neither, the title has no icon.
+  final AppSymbol? defaultIcon;
 
   /// Makes the title a button with a chevron, e.g. to switch lists.
   final VoidCallback? onTitleTap;
@@ -54,7 +62,7 @@ class TaskListView extends StatelessWidget {
         return ListView(
           padding: padding,
           children: [
-            _Title(title, onTap: onTitleTap),
+            _Title(title, icon: options.icon ?? defaultIcon, onTap: onTitleTap),
             if (state.loading)
               const Padding(
                 padding: EdgeInsets.all(32),
@@ -94,9 +102,10 @@ class TaskListView extends StatelessWidget {
 }
 
 class _Title extends StatelessWidget {
-  const _Title(this.text, {this.onTap});
+  const _Title(this.text, {this.icon, this.onTap});
 
   final String text;
+  final AppSymbol? icon;
   final VoidCallback? onTap;
 
   @override
@@ -117,6 +126,15 @@ class _Title extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 4,
               children: [
+                if (icon case final icon?)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: SymbolView(
+                      icon,
+                      size: (style?.fontSize ?? 28) * 0.9,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
                 Flexible(
                   child: Text(
                     text,

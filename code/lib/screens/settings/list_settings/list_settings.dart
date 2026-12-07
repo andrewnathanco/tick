@@ -1,8 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/components/app_sheet.dart';
+import 'package:tick/components/symbol_picker.dart';
+import 'package:tick/components/symbol_view.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
+import 'package:tick/models/app_symbol.dart';
+import 'package:tick/models/list_options.dart';
 import 'package:tick/screens/list/cubit/list_cubit.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/list_settings/delete_list_sheet.dart';
@@ -24,6 +29,18 @@ class ListSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // the icon and hide done are saved in the list's own file, so they're
+    // read and written through a ListCubit of its own; a fresh one for the
+    // new file once renamed
+    return BlocProvider(
+      key: ValueKey(list.path),
+      create: (context) =>
+          ListCubit(context.read<ListsRepository>(), list.path)..load(),
+      child: _buildSettings(context),
+    );
+  }
+
+  Widget _buildSettings(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -36,6 +53,7 @@ class ListSettings extends StatelessWidget {
             onRename: (name) => _rename(context, name),
           ),
         ),
+        _IconSection(list: list),
         SettingsSection(
           children: [
             BlocBuilder<VaultSettingsCubit, VaultSettings?>(
@@ -62,8 +80,7 @@ class ListSettings extends StatelessWidget {
           ],
         ),
         const SettingsHint('Tick opens on the default list.'),
-        // a fresh one for the new file once renamed
-        _HideDoneSection(key: ValueKey(list.path), list: list),
+        const _HideDoneSection(),
         const SettingsHint('Items you tick off stay until you leave the list.'),
         // the Inbox is always there, as it's where things land by default
         if (!list.isInbox)
@@ -152,39 +169,121 @@ class ListSettings extends StatelessWidget {
   }
 }
 
-/// The "Hide done items" switch. It's saved in the list's own file, so it
-/// reads and writes that through a [ListCubit] of its own.
-class _HideDoneSection extends StatelessWidget {
-  const _HideDoneSection({super.key, required this.list});
+/// The list's icon: tapping it opens a picker. Needs the list's
+/// [ListCubit] above it.
+class _IconSection extends StatelessWidget {
+  const _IconSection({required this.list});
 
   final ListRef list;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (context) =>
-        ListCubit(context.read<ListsRepository>(), list.path)..load(),
-    child: SettingsSection(
-      children: [
-        BlocBuilder<ListCubit, ListState>(
-          builder: (context, state) {
-            final hideDone = state.options.hideDone;
-            // not until it's loaded, so it never shows the wrong way round
-            final ready = state.list != null;
-            void toggle() => _set(context, !hideDone);
-
-            return SettingsTile(
-              icon: Icons.visibility_off_outlined,
-              label: 'Hide done items',
-              trailing: Switch(
-                value: hideDone,
-                onChanged: ready ? (_) => toggle() : null,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return BlocBuilder<ListCubit, ListState>(
+      builder: (context, state) {
+        final ready = state.list != null;
+        return SettingsSection(
+          children: [
+            SettingsTile(
+              leading: SymbolView(
+                state.options.iconFor(list),
+                size: 24,
+                color: colors.onSurface,
               ),
-              onTap: ready ? toggle : null,
-            );
-          },
+              label: 'Icon',
+              onTap: ready ? () => _pick(context, state.options.icon) : null,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _pick(BuildContext context, AppSymbol? current) async {
+    final cubit = context.read<ListCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await showAppSheet<_IconPick>(
+      context,
+      title: 'Icon',
+      child: _IconPicker(
+        current: current ?? ListOptions.defaultIcon(list),
+        hasOwn: current != null,
+      ),
+    );
+    if (picked == null) return;
+    if (!await cubit.setIcon(picked.icon)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save the icon')),
+      );
+    }
+  }
+}
+
+/// What the icon picker closed with: an icon, or null for the default.
+typedef _IconPick = ({AppSymbol? icon});
+
+/// The symbol picker, closing as soon as one is picked, and a way back to
+/// the default icon.
+class _IconPicker extends StatelessWidget {
+  const _IconPicker({required this.current, required this.hasOwn});
+
+  final AppSymbol current;
+
+  /// Whether the list has an icon of its own, to offer going back to the
+  /// default.
+  final bool hasOwn;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SymbolPicker(
+          value: current,
+          onChanged: (icon) =>
+              Navigator.of(context).pop<_IconPick>((icon: icon)),
         ),
+        if (hasOwn)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: TextButton(
+              onPressed: () =>
+                  Navigator.of(context).pop<_IconPick>((icon: null)),
+              child: const Text('Use the default icon'),
+            ),
+          ),
       ],
-    ),
+    );
+  }
+}
+
+/// The "Hide done items" switch. It's saved in the list's own file, so it
+/// reads and writes that through the list's [ListCubit].
+class _HideDoneSection extends StatelessWidget {
+  const _HideDoneSection();
+
+  @override
+  Widget build(BuildContext context) => SettingsSection(
+    children: [
+      BlocBuilder<ListCubit, ListState>(
+        builder: (context, state) {
+          final hideDone = state.options.hideDone;
+          // not until it's loaded, so it never shows the wrong way round
+          final ready = state.list != null;
+          void toggle() => _set(context, !hideDone);
+
+          return SettingsTile(
+            icon: Icons.visibility_off_outlined,
+            label: 'Hide done items',
+            trailing: Switch(
+              value: hideDone,
+              onChanged: ready ? (_) => toggle() : null,
+            ),
+            onTap: ready ? toggle : null,
+          );
+        },
+      ),
+    ],
   );
 
   Future<void> _set(BuildContext context, bool hide) async {

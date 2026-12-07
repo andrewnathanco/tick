@@ -2,13 +2,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/components/app_button.dart';
 import 'package:tick/components/app_sheet.dart';
+import 'package:tick/components/symbol_picker.dart';
+import 'package:tick/components/symbol_view.dart';
+import 'package:tick/data/lists_repository.dart';
 import 'package:tick/models/command.dart';
 import 'package:tick/screens/commands/action_sheet.dart';
 import 'package:tick/screens/commands/record_chain_screen.dart';
 import 'package:tick/screens/commands/widgets/chain_preview.dart';
-import 'package:tick/screens/commands/widgets/symbol_picker.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
-import 'package:tick/screens/home/widgets/command_symbol_view.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
 
 /// Creates a command, or edits [command] (with the option to delete it).
@@ -38,10 +39,13 @@ class CommandForm extends StatefulWidget {
 
 class _CommandFormState extends State<CommandForm> {
   late final _name = TextEditingController(text: widget.command?.name);
-  late CommandSymbol _symbol =
-      widget.command?.symbol ?? const IconSymbol('bolt');
+  late AppSymbol _symbol = widget.command?.symbol ?? const IconSymbol('bolt');
   late List<int> _chain = widget.command?.chain ?? widget.chain;
   late CommandAction? _action = widget.command?.action;
+
+  /// Whether a symbol was picked here. Until one is, a new command takes
+  /// the icon of the list its action uses.
+  bool _symbolPicked = false;
   bool _saving = false;
   bool _failed = false;
 
@@ -90,8 +94,23 @@ class _CommandFormState extends State<CommandForm> {
   }
 
   Future<void> _pickAction() async {
+    final lists = context.read<ListsRepository>();
     final action = await showActionSheet(context, current: _action);
-    if (mounted && action != null) setState(() => _action = action);
+    if (!mounted || action == null) return;
+    setState(() => _action = action);
+
+    final path = action.listPath;
+    if (!_isNew || _symbolPicked || path == null) return;
+    final AppSymbol icon;
+    try {
+      icon = (await lists.optionsOf(path)).iconFor(ListRef.fromPath(path));
+    } catch (_) {
+      return; // can't read the list: keep the symbol
+    }
+    // not if a symbol was picked, or another action chosen, meanwhile
+    if (mounted && !_symbolPicked && _action == action) {
+      setState(() => _symbol = icon);
+    }
   }
 
   Future<void> _record() async {
@@ -149,7 +168,7 @@ class _CommandFormState extends State<CommandForm> {
             Row(
               spacing: 12,
               children: [
-                CommandSymbolView(_symbol, size: 40),
+                SymbolView(_symbol, size: 40),
                 Expanded(
                   child: TextField(
                     controller: _name,
@@ -167,7 +186,10 @@ class _CommandFormState extends State<CommandForm> {
             _Label('Symbol', theme),
             SymbolPicker(
               value: _symbol,
-              onChanged: (symbol) => setState(() => _symbol = symbol),
+              onChanged: (symbol) => setState(() {
+                _symbol = symbol;
+                _symbolPicked = true;
+              }),
             ),
             _Label('Action', theme),
             SettingsSection(

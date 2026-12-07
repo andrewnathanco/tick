@@ -1,5 +1,6 @@
 import 'package:tick/data/task_list_format.dart';
 import 'package:tick/data/vault_repository.dart';
+import 'package:tick/models/app_symbol.dart';
 import 'package:tick/models/list_options.dart';
 import 'package:tick/models/list_ref.dart';
 
@@ -237,6 +238,24 @@ class ListsRepository {
     path,
     (list) => list.setProperty(ListOptions.hideDoneKey, hide ? 'true' : null),
   );
+
+  /// Sets [path]'s icon, or takes it out (back to the default) if [icon] is
+  /// null, as `tick-icon` in its frontmatter. Returns the updated list.
+  Future<TaskList> setIcon(String path, AppSymbol? icon) => _update(
+    path,
+    (list) => list.setProperty(
+      ListOptions.iconKey,
+      icon == null ? null : ListOptions.writeIcon(icon),
+    ),
+  );
+
+  /// The settings in [path]'s frontmatter, or the defaults if there's no
+  /// file. Unlike [read], doesn't wait for queued changes or give items
+  /// IDs: it's for showing lists' icons, say, without touching their files.
+  Future<ListOptions> optionsOf(String path) async {
+    if (!await _vault.exists(path)) return const ListOptions();
+    return ListOptions.of(TaskList.parse(await _vault.read(path)));
+  }
 
   /// Deletes [list] and everything in it. Throws [ArgumentError] for the
   /// Inbox.

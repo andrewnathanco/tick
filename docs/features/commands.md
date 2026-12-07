@@ -3,6 +3,11 @@
 A command is a name, a chain of dots, a symbol and an action, saved in
 `.tick/commands.json`.
 
+A symbol is an emoji or one of the built-in icons; lists use the same
+choice for their icon. A new command whose action opens or adds to a list
+starts with that list's icon, until a symbol is picked for it. Editing a
+command never changes its symbol this way.
+
 ## Actions
 
 | Action | Status |

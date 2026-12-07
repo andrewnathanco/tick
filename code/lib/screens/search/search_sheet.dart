@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/components/app_sheet.dart';
+import 'package:tick/components/symbol_view.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
 import 'package:tick/screens/search/cubit/search_cubit.dart';
@@ -121,7 +122,11 @@ class _Results extends StatelessWidget {
           const _Heading('Lists'),
           for (final list in results.lists)
             ListTile(
-              leading: Icon(list.isInbox ? Icons.inbox_outlined : Icons.list),
+              leading: SymbolView(
+                context.read<SearchCubit>().iconFor(list),
+                size: 24,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               title: _Highlighted(list.name, query),
               onTap: () =>
                   Navigator.of(context)

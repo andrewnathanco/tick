@@ -89,7 +89,7 @@ class CommandsRepository {
     if (id is! String || name is! String || chain is! List) return null;
     if (chain.isEmpty || chain.any((cell) => cell is! int)) return null;
 
-    final CommandSymbol symbol;
+    final AppSymbol symbol;
     if (emoji is String) {
       symbol = EmojiSymbol(emoji);
     } else if (icon is String) {

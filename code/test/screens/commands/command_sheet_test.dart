@@ -23,8 +23,11 @@ void main() {
     WidgetTester tester, {
     Command? command,
     List<int> chain = const [],
+    String groceries = '',
   }) async {
-    final vault = InMemoryVaultRepository({'Tick/Lists/Groceries.md': ''});
+    final vault = InMemoryVaultRepository({
+      'Tick/Lists/Groceries.md': groceries,
+    });
     commands = CommandsCubit(CommandsRepository(vault));
     addTearDown(commands.close);
     if (command != null) {
@@ -110,6 +113,65 @@ void main() {
     expect(commands.state.single.chain, [10, 7]);
     expect(commands.state.single.symbol, const EmojiSymbol('📝'));
     expect(result?.name, 'Notes');
+  });
+
+  group('a new command\'s symbol', () {
+    Future<AppSymbol> createFor(WidgetTester tester) async {
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Shop');
+      await pickOpenList(tester, 'Groceries');
+      await tester.tap(find.text('Create command'));
+      await tester.pumpAndSettle();
+      return commands.state.single.symbol;
+    }
+
+    testWidgets('starts as its list\'s icon', (tester) async {
+      await openSheet(
+        tester,
+        chain: [10, 7],
+        groceries: '---\ntick-icon: "🛒"\n---\n',
+      );
+      expect(await createFor(tester), const EmojiSymbol('🛒'));
+    });
+
+    testWidgets('or the list\'s default icon', (tester) async {
+      await openSheet(tester, chain: [10, 7]);
+      expect(await createFor(tester), const IconSymbol('list'));
+    });
+
+    testWidgets('stays as picked once one is picked', (tester) async {
+      await openSheet(
+        tester,
+        chain: [10, 7],
+        groceries: '---\ntick-icon: "🛒"\n---\n',
+      );
+      await tester.tap(find.text('Emoji'));
+      await tester.pump();
+      await tester.tap(find.text('📝'));
+      await tester.pump();
+      expect(await createFor(tester), const EmojiSymbol('📝'));
+    });
+
+    testWidgets('an edited command keeps its own', (tester) async {
+      await openSheet(
+        tester,
+        command: const Command(
+          id: 'x',
+          name: 'Shop',
+          chain: [10, 7],
+          symbol: EmojiSymbol('⭐'),
+        ),
+        groceries: '---\ntick-icon: "🛒"\n---\n',
+      );
+      await tester.tap(find.text('Open Inbox'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open a list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(commands.state.single.symbol, const EmojiSymbol('⭐'));
+    });
   });
 
   testWidgets('records a chain on the pad', (tester) async {

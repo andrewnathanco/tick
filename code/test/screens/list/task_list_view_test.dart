@@ -196,6 +196,21 @@ void main() {
       );
     });
   });
+  group('title icon', () {
+    testWidgets('shows the list\'s own icon', (tester) async {
+      await showInbox(
+        tester,
+        file: '---\ntick-icon: "🛒"\n---\n- [ ] milk ^m\n',
+      );
+      expect(find.text('🛒'), findsOneWidget);
+    });
+
+    testWidgets('shows none without one, or a default', (tester) async {
+      await showInbox(tester);
+      expect(find.byIcon(Icons.inbox_outlined), findsNothing);
+    });
+  });
+
   group('hiding done items', () {
     const hidden = '---\ntick-hide-done: true\n---\n';
 

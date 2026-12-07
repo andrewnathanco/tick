@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/device_settings_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
+import 'package:tick/models/list_options.dart';
 import 'package:tick/screens/capture/capture_sheet.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
@@ -218,6 +219,7 @@ class _HomeViewState extends State<_HomeView> {
               child: TaskListView(
                 key: ValueKey(showing.path), // start each list at the top
                 title: showing.name,
+                defaultIcon: ListOptions.defaultIcon(showing),
                 onTitleTap: _home.pickList,
                 // keep the last items clear of the pad's bottom row
                 padding: const EdgeInsets.only(bottom: _padClearance),

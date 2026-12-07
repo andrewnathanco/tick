@@ -16,6 +16,11 @@
   "All done" shows when everything is hidden. Saved in the list's
   frontmatter as `tick-hide-done: true`, so it goes with the file and can
   be changed in Obsidian.
+- **Icon**, per list: an emoji or one of the built-in icons, the same
+  choice commands have. Set from an Icon row in list settings, with "Use
+  the default icon" to go back. Shown beside the list's name at the top of
+  the home screen, in the list picker and in search. Saved in the list's
+  frontmatter as `tick-icon`.
 - **Item IDs**: every item ends with an ID (`^t3k9a2`) that Tick finds it
   by. Items typed in Obsidian get one the next time Tick reads the list.
 

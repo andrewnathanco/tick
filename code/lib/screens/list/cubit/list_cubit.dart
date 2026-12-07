@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
+import 'package:tick/models/app_symbol.dart';
 import 'package:tick/models/list_options.dart';
 
 class ListState {
@@ -164,6 +165,10 @@ class ListCubit extends Cubit<ListState> {
   /// Hides done items, or shows them again: see [ListOptions].
   Future<bool> setHideDone(bool hide) =>
       _change(() => _lists.setHideDone(path, hide));
+
+  /// Sets the list's icon, or goes back to the default if [icon] is null.
+  Future<bool> setIcon(AppSymbol? icon) =>
+      _change(() => _lists.setIcon(path, icon));
 
   /// Puts back the [line] [remove] returned, where it was, to undo it.
   Future<bool> restore(int index, String line) =>

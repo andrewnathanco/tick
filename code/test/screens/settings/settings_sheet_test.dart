@@ -104,6 +104,75 @@ void main() {
       tester.widget<Switch>(defaultFinder);
 
   group('list tab', () {
+    group('icon', () {
+      /// Opens the icon picker and taps [choice], among the emoji if
+      /// [emoji].
+      Future<void> pickIcon(
+        WidgetTester tester,
+        Finder choice, {
+        bool emoji = true,
+      }) async {
+        await tester.tap(find.text('Icon'));
+        await tester.pumpAndSettle();
+        if (emoji) {
+          await tester.tap(find.text('Emoji'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(choice);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('shows the default until one is picked', (tester) async {
+        await openSettings(tester, groceries);
+        expect(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text('Icon'),
+              matching: find.byType(ListTile),
+            ),
+            matching: find.byIcon(Icons.list),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('saves an emoji in the list\'s frontmatter', (tester) async {
+        await openSettings(tester, groceries);
+        await pickIcon(tester, find.text('🛒'));
+
+        expect(
+          vault.files['Tick/Lists/Groceries.md'],
+          '---\ntick-icon: "🛒"\n---\n- [ ] milk ^m\n- [ ] eggs ^e\n',
+        );
+        expect(find.text('🛒'), findsOneWidget); // on the tile
+      });
+
+      testWidgets('saves an icon by name', (tester) async {
+        await openSettings(tester, groceries);
+        await pickIcon(
+          tester,
+          find.byIcon(Icons.shopping_cart_outlined),
+          emoji: false, // a list without its own opens on the icons
+        );
+
+        expect(
+          vault.files['Tick/Lists/Groceries.md'],
+          startsWith('---\ntick-icon: cart\n---\n'),
+        );
+      });
+
+      testWidgets('goes back to the default', (tester) async {
+        await openSettings(tester, groceries);
+        await pickIcon(tester, find.text('🛒'));
+        await pickIcon(tester, find.text('Use the default icon'), emoji: false);
+
+        expect(
+          vault.files['Tick/Lists/Groceries.md'],
+          '- [ ] milk ^m\n- [ ] eggs ^e\n',
+        );
+      });
+    });
+
     testWidgets('opens first, with the list\'s name to edit', (tester) async {
       await openSettings(tester, groceries);
 

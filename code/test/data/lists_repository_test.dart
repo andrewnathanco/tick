@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
+import 'package:tick/models/app_symbol.dart';
+import 'package:tick/models/list_options.dart';
 
 import '../helpers/clock.dart';
 
@@ -339,6 +341,46 @@ void main() {
         vault.files['Tick/Lists/Inbox.md'],
         '- [ ] milk ^m\n- [ ] other ^id1\n',
       );
+    });
+  });
+
+  group('icons', () {
+    test('sets an icon in the frontmatter, and takes it out', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
+      await lists.setIcon('Tick/Lists/Inbox.md', const EmojiSymbol('🛒'));
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '---\ntick-icon: "🛒"\n---\n- [ ] milk ^m\n',
+      );
+      expect(
+        (await lists.optionsOf('Tick/Lists/Inbox.md')).icon,
+        const EmojiSymbol('🛒'),
+      );
+
+      await lists.setIcon('Tick/Lists/Inbox.md', const IconSymbol('cart'));
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '---\ntick-icon: cart\n---\n- [ ] milk ^m\n',
+      );
+
+      await lists.setIcon('Tick/Lists/Inbox.md', null);
+      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk ^m\n');
+    });
+
+    test('reading options doesn\'t give items IDs', () async {
+      given({'Tick/Lists/Inbox.md': '---\ntick-icon: cart\n---\n- [ ] milk\n'});
+      expect(
+        (await lists.optionsOf('Tick/Lists/Inbox.md')).icon,
+        const IconSymbol('cart'),
+      );
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '---\ntick-icon: cart\n---\n- [ ] milk\n',
+      );
+    });
+
+    test('a missing list has the default options', () async {
+      expect(await lists.optionsOf('Tick/Lists/Gone.md'), const ListOptions());
     });
   });
 

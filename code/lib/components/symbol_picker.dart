@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:tick/models/command.dart';
-import 'package:tick/screens/home/widgets/command_symbol_view.dart';
+import 'package:tick/models/app_symbol.dart';
+import 'package:tick/components/symbol_view.dart';
 
-/// Picks a command's symbol: an emoji typed or tapped, or one of the
-/// [commandIcons].
+/// Picks a command's or list's symbol: an emoji typed or tapped, or one of the
+/// [symbolIcons].
 class SymbolPicker extends StatefulWidget {
   const SymbolPicker({super.key, required this.value, required this.onChanged});
 
-  final CommandSymbol value;
-  final ValueChanged<CommandSymbol> onChanged;
+  final AppSymbol value;
+  final ValueChanged<AppSymbol> onChanged;
 
-  /// Quick picks, so most commands don't need the emoji keyboard.
+  /// Quick picks, so most choices don't need the emoji keyboard.
   static const suggestedEmoji = [
     '📝', '✅', '🛒', '💡', '⭐', '❤️', '🔥', '📅', //
     '⏰', '📞', '✉️', '🏠', '💼', '📚', '🎵', '🍎', //
@@ -48,7 +48,7 @@ class _SymbolPickerState extends State<SymbolPicker> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    Widget choice(CommandSymbol symbol) {
+    Widget choice(AppSymbol symbol) {
       final selected = symbol == widget.value;
       return InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -64,7 +64,7 @@ class _SymbolPickerState extends State<SymbolPicker> {
                 ? Border.all(color: colors.primary, width: 2)
                 : null,
           ),
-          child: CommandSymbolView(symbol, size: 24),
+          child: SymbolView(symbol, size: 24),
         ),
       );
     }
@@ -103,7 +103,7 @@ class _SymbolPickerState extends State<SymbolPicker> {
             spacing: 4,
             runSpacing: 4,
             children: [
-              for (final name in commandIcons.keys) choice(IconSymbol(name)),
+              for (final name in symbolIcons.keys) choice(IconSymbol(name)),
             ],
           ),
       ],

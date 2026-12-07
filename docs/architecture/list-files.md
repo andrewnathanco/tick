@@ -26,12 +26,20 @@ user's own properties:
 ```markdown
 ---
 tags: [home]
+tick-icon: "🛒"
 tick-hide-done: true
 tick-filter: []
 ---
 - [ ] Buy milk
 ```
 
+- `tick-icon` (Built): the list's emoji or icon. An emoji is written
+  quoted (`"🛒"`). An icon is written by its name (`cart`), one of the
+  names commands use (`symbolIcons` in `models/app_symbol.dart`). Reading
+  works the other way round: a known icon name is an icon, and any other
+  text is an emoji, keeping only its first character. Taken out when set
+  back to the default. Without it, the Inbox shows an inbox and other
+  lists show a list.
 - `tick-hide-done` (Built): a checkbox in Obsidian's properties. Written
   only when on; turning it off takes the line out.
 - `tick-filter` (Planned): a list of criteria, as strings. Their syntax is

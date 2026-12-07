@@ -5,7 +5,7 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/models/command.dart';
 import 'package:tick/screens/commands/command_sheet.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
-import 'package:tick/screens/home/widgets/command_symbol_view.dart';
+import 'package:tick/components/symbol_view.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
 
 /// Lists the vault's commands, to edit or add to.
@@ -60,7 +60,7 @@ class _CommandsListState extends State<CommandsList> {
               children: [
                 for (final command in commands)
                   SettingsTile(
-                    leading: CommandSymbolView(command.symbol, size: 24),
+                    leading: SymbolView(command.symbol, size: 24),
                     label: command.name,
                     trailing: Text(
                       _missing(command)

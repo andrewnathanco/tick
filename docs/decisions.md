@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-07: Lists have icons
+
+- `tick-icon` in the list's frontmatter: an emoji or one of the built-in
+  icons, the same choice as commands. The symbol model, view and picker
+  are shared (`AppSymbol`, `SymbolView`, `SymbolPicker`).
+- Shown beside the title on the home screen, in the list picker and in
+  search. A new command for a list starts with that list's icon.
+- The list picker shows names straight away and icons once every list is
+  read. That read doesn't give items IDs, so opening the picker never
+  writes files.
+
 ## 2026-12-07: Every item has an ID (version 4)
 
 - Each item ends with an Obsidian block ID (`^t3k9a2`), 6 random letters

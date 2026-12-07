@@ -39,7 +39,7 @@ class CommandsCubit extends Cubit<List<Command>> {
   Future<Command> create({
     required String name,
     required List<int> chain,
-    required CommandSymbol symbol,
+    required AppSymbol symbol,
     required CommandAction? action,
   }) async {
     final command = Command(

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/chain_painter.dart';
-import 'package:tick/screens/home/widgets/command_symbol_view.dart';
+import 'package:tick/components/symbol_view.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
@@ -135,7 +135,7 @@ class CommandGrid extends StatelessWidget {
                         transitionBuilder: (child, animation) =>
                             ScaleTransition(scale: animation, child: child),
                         child: switch (completing[cell]) {
-                          final command? => CommandSymbolView(
+                          final command? => SymbolView(
                             command.symbol,
                             key: ValueKey(command.id),
                           ),
