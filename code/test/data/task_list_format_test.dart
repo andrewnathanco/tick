@@ -356,4 +356,91 @@ void main() {
       expect(list.items.last, const TaskItem('eggs', done: true));
     });
   });
+
+  group('IDs', () {
+    test('reads the block ID ending a line, apart from the text', () {
+      final list = TaskList.parse(
+        '- [ ] milk ^m1\n'
+        '- [x] eggs [added:: 2026-11-01T08:00] ^e-2\n'
+        '- [ ] ^bare\n'
+        '- [ ] price is 2^3\n'
+        '- [ ] no id\n',
+      );
+      expect(list.items, [
+        const TaskItem('milk', id: 'm1'),
+        TaskItem(
+          'eggs',
+          done: true,
+          added: DateTime(2026, 11, 1, 8),
+          id: 'e-2',
+        ),
+        const TaskItem('', id: 'bare'),
+        const TaskItem('price is 2^3'),
+        const TaskItem('no id'),
+      ]);
+    });
+
+    test('finds an item by ID', () {
+      final list = TaskList.parse('- [ ] milk ^m\n- [ ] eggs ^e\n');
+      expect(list.indexOf('e'), 1);
+      expect(list.indexOf('x'), -1);
+    });
+
+    test('needs IDs while an item has none, or shares one above it', () {
+      expect(TaskList.parse('- [ ] milk ^m\n# note\n').needsIds, isFalse);
+      expect(TaskList.parse('- [ ] milk\n').needsIds, isTrue);
+      expect(TaskList.parse('- [ ] a ^m\n- [ ] b ^m\n').needsIds, isTrue);
+      expect(TaskList.empty().needsIds, isFalse);
+    });
+
+    test('gives IDs only where needed, touching nothing else', () {
+      var count = 0;
+      final list = TaskList.parse(
+        '# Shop\n'
+        '* [x] milk [due:: soon]  \n'
+        '- [ ] eggs ^e\n'
+        '- [ ]\n'
+        '- [ ] eggs copy ^e\n',
+      ).withIds(() => 'id${++count}');
+      expect(
+        list.toMarkdown(),
+        '# Shop\n'
+        '* [x] milk [due:: soon] ^id1\n'
+        '- [ ] eggs ^e\n'
+        '- [ ] ^id2\n'
+        '- [ ] eggs copy ^id3\n',
+      );
+    });
+
+    test('passes over IDs already in the list', () {
+      final ids = ['e', 'e', 'new'].iterator;
+      final list = TaskList.parse('- [ ] eggs ^e\n- [ ] milk\n')
+          .withIds(() => (ids..moveNext()).current);
+      expect(list.items.last.id, 'new');
+    });
+
+    test('an edit or tick keeps the ID at the end', () {
+      final list = TaskList.parse('- [ ] milk [added:: 2026-11-01T08:00] ^m\n')
+          .editItem(0, 'oat milk', now: DateTime(2026, 12, 3, 9, 30))
+          .setDone(0, true, now: DateTime(2026, 12, 3, 9, 31));
+      expect(
+        list.toMarkdown(),
+        '- [x] oat milk [added:: 2026-11-01T08:00] '
+        '[updated:: 2026-12-03T09:31] ^m\n',
+      );
+    });
+
+    test('a new item is written with its ID', () {
+      expect(
+        TaskList.empty().addItem('milk', id: 'm').toMarkdown(),
+        '- [ ] milk ^m\n',
+      );
+    });
+
+    test('random IDs are 6 lowercase letters and digits', () {
+      for (var i = 0; i < 50; i++) {
+        expect(TaskList.randomId(), matches(RegExp(r'^[a-z0-9]{6}$')));
+      }
+    });
+  });
 }

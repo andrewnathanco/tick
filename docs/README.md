@@ -30,4 +30,6 @@ How Tick works and where it's heading. Each page marks what's **Built**,
 
 - [Decisions](decisions.md): what was decided, when, and why.
 - [Open questions](open-questions.md): what still needs deciding.
+- [Risks to test](risks.md): edge cases to try on a device, and what to
+  do if they go wrong.
 - [Feature ideas](features.md): the running list of ideas for later.

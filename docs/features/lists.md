@@ -16,6 +16,8 @@
   "All done" shows when everything is hidden. Saved in the list's
   frontmatter as `tick-hide-done: true`, so it goes with the file and can
   be changed in Obsidian.
+- **Item IDs**: every item ends with an ID (`^t3k9a2`) that Tick finds it
+  by. Items typed in Obsidian get one the next time Tick reads the list.
 
 ## Planned
 
@@ -30,4 +32,5 @@
 - What a filter criterion looks like, and whether all must match or any.
 - Items with more to them: notes, reminders, more metadata. See
   [open questions](../open-questions.md).
-- Moving items between lists, and items with the same name.
+- Moving items between lists. (Items can already share text: each has
+  its own ID.)

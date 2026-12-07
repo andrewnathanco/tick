@@ -8,13 +8,10 @@
 
 ## Items
 
-- **Stable identity.** Items found by position break down once items can
-  share a name or move between lists, and views touch many files. Obsidian
-  block IDs (`^t3k9a`) would give each item an ID, at the cost of a code on
-  each line (hidden in Obsidian's reading and live preview modes).
 - **Richer items.** Notes, reminders and other metadata. Options:
   inline fields on the line (like `added`), indented lines under the item,
   or a note file per item, linked from the line. Possibly a mix, by size.
+  Whichever it is refers to the item by its list and ID.
 - **Moving items** between lists.
 
 ## Lists and views

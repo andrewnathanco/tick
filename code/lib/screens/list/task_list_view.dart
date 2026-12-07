@@ -28,12 +28,11 @@ class TaskListView extends StatelessWidget {
   /// command pad's bottom row.
   final EdgeInsets padding;
 
-  Future<void> _openItem(BuildContext context, int index, TaskItem item) =>
+  Future<void> _openItem(BuildContext context, TaskItem item) =>
       openItemDetails(
         context,
         list: context.read<ListCubit>(),
         listName: title,
-        index: index,
         item: item,
         messageBottom: padding.bottom,
       );
@@ -47,10 +46,9 @@ class TaskListView extends StatelessWidget {
         final list = state.list;
         final items = list?.items ?? const [];
         final options = state.options;
-        // numbered as in the whole list, which is how changes find them
         final showing = [
-          for (final (index, item) in items.indexed)
-            if (options.shows(item) || state.wasTickedHere(item)) (index, item),
+          for (final item in items)
+            if (options.shows(item) || state.wasTickedHere(item)) item,
         ];
 
         return ListView(
@@ -69,15 +67,13 @@ class TaskListView extends StatelessWidget {
             else if (showing.isEmpty)
               const _Message('All done')
             else
-              for (final (index, item) in showing)
+              for (final item in showing)
                 ListTile(
+                  key: ValueKey(item.id),
                   leading: Checkbox(
                     value: item.done,
-                    onChanged: (done) => context.read<ListCubit>().setDone(
-                      index,
-                      item,
-                      done ?? false,
-                    ),
+                    onChanged: (done) =>
+                        context.read<ListCubit>().setDone(item, done ?? false),
                   ),
                   title: Text(
                     item.text,
@@ -88,7 +84,7 @@ class TaskListView extends StatelessWidget {
                           )
                         : null,
                   ),
-                  onTap: () => _openItem(context, index, item),
+                  onTap: () => _openItem(context, item),
                 ),
           ],
         );

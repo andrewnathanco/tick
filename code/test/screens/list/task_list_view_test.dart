@@ -17,11 +17,11 @@ void main() {
   Future<void> showInbox(
     WidgetTester tester, {
     VoidCallback? onTitleTap,
-    String file = '- [ ] milk\n- [ ] eggs\n',
+    String file = '- [ ] milk ^m\n- [ ] eggs ^e\n',
   }) async {
     vault = InMemoryVaultRepository({'Tick/Lists/Inbox.md': file});
     final inbox = ListCubit(
-      ListsRepository(vault, now: testNow),
+      ListsRepository(vault, now: testNow, newId: countingIds()),
       'Tick/Lists/Inbox.md',
     );
     addTearDown(inbox.close);
@@ -53,7 +53,7 @@ void main() {
 
     expect(
       vault.files['Tick/Lists/Inbox.md'],
-      '- [x] milk$updatedStamp\n- [ ] eggs\n',
+      '- [x] milk$updatedStamp ^m\n- [ ] eggs ^e\n',
     );
     expect(find.text('Delete'), findsNothing);
   });
@@ -74,13 +74,16 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] eggs\n');
+    expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] eggs ^e\n');
     expect(find.text('Deleted "milk"'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
-    expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk\n- [ ] eggs\n');
+    expect(
+      vault.files['Tick/Lists/Inbox.md'],
+      '- [ ] milk ^m\n- [ ] eggs ^e\n',
+    );
   });
 
   testWidgets('the undo message goes away on its own', (tester) async {
@@ -102,7 +105,7 @@ void main() {
 
     expect(
       vault.files['Tick/Lists/Inbox.md'],
-      '- [ ] milk\n- [x] eggs$updatedStamp\n',
+      '- [ ] milk ^m\n- [x] eggs$updatedStamp ^e\n',
     );
     expect(find.text('Mark as done'), findsNothing); // sheet closed
   });
@@ -119,7 +122,7 @@ void main() {
 
     expect(
       vault.files['Tick/Lists/Inbox.md'],
-      '- [ ] milk\n- [ ] ten eggs$updatedStamp\n',
+      '- [ ] milk ^m\n- [ ] ten eggs$updatedStamp ^e\n',
     );
     expect(find.text('Delete'), findsNothing); // sheet closed
   });
@@ -142,8 +145,8 @@ void main() {
     await showInbox(
       tester,
       file:
-          '- [ ] milk [added:: 2025-03-04T14:32] [updated:: 2025-03-05T08:05]\n'
-          '- [ ] eggs\n',
+          '- [ ] milk [added:: 2025-03-04T14:32] [updated:: 2025-03-05T08:05] ^m\n'
+          '- [ ] eggs ^e\n',
     );
     await openItem(tester, 'milk');
     expect(
@@ -164,7 +167,7 @@ void main() {
   testWidgets('Undo puts a deleted line back exactly, times included', (
     tester,
   ) async {
-    const file = '- [ ] milk\n  * [x] eggs [added:: 2025-03-04T14:32]\n';
+    const file = '- [ ] milk ^m\n  * [x] eggs [added:: 2025-03-04T14:32] ^e\n';
     await showInbox(tester, file: file);
     await openItem(tester, 'eggs');
     await tester.tap(find.text('Delete'));
@@ -197,13 +200,13 @@ void main() {
     const hidden = '---\ntick-hide-done: true\n---\n';
 
     testWidgets('shows everything by default', (tester) async {
-      await showInbox(tester, file: '- [x] milk\n- [ ] eggs\n');
+      await showInbox(tester, file: '- [x] milk ^m\n- [ ] eggs ^e\n');
       expect(find.text('milk'), findsOneWidget);
       expect(find.text('eggs'), findsOneWidget);
     });
 
     testWidgets('leaves out items already done', (tester) async {
-      await showInbox(tester, file: '$hidden- [x] milk\n- [ ] eggs\n');
+      await showInbox(tester, file: '$hidden- [x] milk ^m\n- [ ] eggs ^e\n');
       expect(find.text('milk'), findsNothing);
       expect(find.text('eggs'), findsOneWidget);
     });
@@ -211,20 +214,20 @@ void main() {
     testWidgets('changes go to the right item past hidden ones', (
       tester,
     ) async {
-      await showInbox(tester, file: '$hidden- [x] milk\n- [ ] eggs\n');
+      await showInbox(tester, file: '$hidden- [x] milk ^m\n- [ ] eggs ^e\n');
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '$hidden- [x] milk\n- [x] eggs$updatedStamp\n',
+        '$hidden- [x] milk ^m\n- [x] eggs$updatedStamp ^e\n',
       );
     });
 
     testWidgets('an item ticked off here stays, struck through', (
       tester,
     ) async {
-      await showInbox(tester, file: '$hidden- [ ] milk\n- [ ] eggs\n');
+      await showInbox(tester, file: '$hidden- [ ] milk ^m\n- [ ] eggs ^e\n');
       await tester.tap(find.byType(Checkbox).first);
       await tester.pumpAndSettle();
 
@@ -236,7 +239,7 @@ void main() {
     });
 
     testWidgets('says when everything is done', (tester) async {
-      await showInbox(tester, file: '$hidden- [x] milk\n');
+      await showInbox(tester, file: '$hidden- [x] milk ^m\n');
       expect(find.text('All done'), findsOneWidget);
       expect(find.text('Nothing here yet'), findsNothing);
     });

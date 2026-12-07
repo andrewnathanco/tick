@@ -1,12 +1,22 @@
+import 'dart:math';
+
 import 'package:yaml/yaml.dart';
 
 /// One task in a list: `- [ ] Buy milk` or `- [x] Call dentist`, with when
-/// Tick added and last changed it, written as Dataview inline fields:
-/// `- [ ] Buy milk [added:: 2026-12-03T14:32] [updated:: 2026-12-04T09:10]`.
+/// Tick added and last changed it, written as Dataview inline fields, and
+/// its ID, written as an Obsidian block ID at the end of the line:
+/// `- [ ] Buy milk [added:: 2026-12-03T14:32] [updated:: 2026-12-04T09:10] ^t3k9a2`.
 class TaskItem {
-  const TaskItem(this.text, {this.done = false, this.added, this.updated});
+  const TaskItem(
+    this.text, {
+    this.done = false,
+    this.added,
+    this.updated,
+    this.id,
+  });
 
-  /// The words, without the `[added:: …]` and `[updated:: …]` fields.
+  /// The words, without the `[added:: …]` and `[updated:: …]` fields or
+  /// the ID.
   final String text;
   final bool done;
 
@@ -18,19 +28,31 @@ class TaskItem {
   /// since it was added. Edits made in other apps don't change it.
   final DateTime? updated;
 
+  /// What Tick finds the item by: unique in its list, and kept through
+  /// edits. Written as an Obsidian block ID (`^t3k9a2`), so the item can be
+  /// linked to as `[[Groceries#^t3k9a2]]`.
+  ///
+  /// Null only in a file Tick hasn't given IDs to yet (lines written in
+  /// another app): [ListsRepository] gives every item one as it reads.
+  final String? id;
+
   @override
   bool operator ==(Object other) =>
       other is TaskItem &&
       other.text == text &&
       other.done == done &&
       other.added == added &&
-      other.updated == updated;
+      other.updated == updated &&
+      other.id == id;
 
   @override
-  int get hashCode => Object.hash(text, done, added, updated);
+  int get hashCode => Object.hash(text, done, added, updated, id);
 
   @override
-  String toString() => 'TaskItem(${done ? 'x' : ' '} $text)';
+  String toString() =>
+      'TaskItem(${done ? 'x' : ' '} $text${id == null ? '' : ' ^$id'}'
+      '${added == null ? '' : ' added $added'}'
+      '${updated == null ? '' : ' updated $updated'})';
 }
 
 /// A list file: markdown with task lines, read and written without losing
@@ -107,16 +129,64 @@ class TaskList {
       if (line is _TaskLine) line.item,
   ];
 
+  /// The index of the item with [id], or -1 if there's none.
+  int indexOf(String id) => items.indexWhere((item) => item.id == id);
+
+  /// Whether some item has no ID, or the same ID as one above it.
+  bool get needsIds {
+    final seen = <String>{};
+    return items.any((item) => item.id == null || !seen.add(item.id!));
+  }
+
+  /// Gives an ID to every item without one, and a new one to each item
+  /// with the same ID as one above it (a line copied in Obsidian, say).
+  /// Nothing else on those lines changes, and other lines aren't touched.
+  ///
+  /// IDs come from [newId] (see [randomId]); one already in the list is
+  /// passed over.
+  TaskList withIds(String Function() newId) {
+    if (!needsIds) return this;
+    final taken = {for (final item in items) ?item.id};
+    final seen = <String>{};
+    final lines = [
+      for (final line in _lines)
+        if (line is _TaskLine && (line.id == null || !seen.add(line.id!)))
+          line.withId(_fresh(newId, taken))
+        else
+          line,
+    ];
+    return TaskList._(lines, _lineBreak, _endsWithLineBreak);
+  }
+
+  /// An ID from [newId] not in [taken], which it's then added to.
+  static String _fresh(String Function() newId, Set<String> taken) {
+    while (true) {
+      final id = newId();
+      if (taken.add(id)) return id;
+    }
+  }
+
+  /// A new item ID, like Obsidian's own: 6 lowercase letters and digits.
+  static String randomId([Random? random]) {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final r = random ?? _random;
+    return String.fromCharCodes([
+      for (var i = 0; i < 6; i++) chars.codeUnitAt(r.nextInt(chars.length)),
+    ]);
+  }
+
+  static final _random = Random();
+
   String toMarkdown() {
     final text = _lines.map((line) => line.toText()).join(_lineBreak);
     return _endsWithLineBreak ? '$text$_lineBreak' : text;
   }
 
   /// Adds an unchecked item after the last task in the file, or at the end
-  /// if there are none yet, stamped as added [now] (if given). Line breaks
-  /// in [text] become spaces.
-  TaskList addItem(String text, {DateTime? now}) =>
-      insertItem(items.length, TaskItem(text, added: now));
+  /// if there are none yet, stamped as added [now] (if given) and with [id]
+  /// (if given). Line breaks in [text] become spaces.
+  TaskList addItem(String text, {DateTime? now, String? id}) =>
+      insertItem(items.length, TaskItem(text, added: now, id: id));
 
   /// Puts [item] in as item [index]: before the task now at [index], or
   /// after the last task if [index] is past the end. Line breaks in its text
@@ -127,7 +197,12 @@ class TaskList {
       prefix: '- ',
       box: item.done ? 'x' : ' ',
       gap: ' ',
-      rest: _TaskLine.compose(_clean(item.text), item.added, item.updated),
+      rest: _TaskLine.compose(
+        _clean(item.text),
+        item.added,
+        item.updated,
+        item.id,
+      ),
     ),
   );
 
@@ -169,14 +244,19 @@ class TaskList {
     );
   }
 
-  /// Changes item [index]'s text, keeping its bullet, indent, box and when
-  /// it was added, and stamps it updated [now] (if given). Line breaks in
-  /// [text] become spaces.
+  /// Changes item [index]'s text, keeping its bullet, indent, box, ID and
+  /// when it was added, and stamps it updated [now] (if given). Line breaks
+  /// in [text] become spaces.
   TaskList editItem(int index, String text, {DateTime? now}) =>
       _replaceItem(index, (line) {
         final item = line.item;
         return line.withRest(
-          _TaskLine.compose(_clean(text), item.added, now ?? item.updated),
+          _TaskLine.compose(
+            _clean(text),
+            item.added,
+            now ?? item.updated,
+            item.id,
+          ),
         );
       });
 
@@ -188,7 +268,9 @@ class TaskList {
         final checked = line.copyWith(box: done ? 'x' : ' ');
         if (now == null) return checked;
         final item = line.item;
-        return checked.withRest(_TaskLine.compose(item.text, item.added, now));
+        return checked.withRest(
+          _TaskLine.compose(item.text, item.added, now, item.id),
+        );
       });
 
   /// Removes item [index], leaving every other line as it was.
@@ -342,13 +424,29 @@ class _TaskLine extends _Line {
   /// `[added:: 2026-12-03T14:32]` or `[updated:: …]`, anywhere in the line.
   static final _field = RegExp(r'\s*\[(added|updated)::\s*([^\]]*?)\s*\]');
 
-  /// The item, with Tick's fields taken out of its text. A field whose
-  /// value isn't a date is left in the text, as it isn't one of Tick's.
+  /// An Obsidian block ID, `^t3k9a2`, ending the line (after a space, or
+  /// on its own).
+  static final _blockId = RegExp(r'(?:^|\s+)\^([A-Za-z0-9-]+)\s*$');
+
+  /// The block ID ending the line, if any.
+  String? get id => _blockId.firstMatch(rest)?[1];
+
+  /// The line with its block ID set to [id], replacing any it had.
+  _TaskLine withId(String id) {
+    final text = rest.replaceFirst(_blockId, '').trimRight();
+    return withRest(text.isEmpty ? '^$id' : '$text ^$id');
+  }
+
+  /// The item, with Tick's fields and its ID taken out of its text. A field
+  /// whose value isn't a date is left in the text, as it isn't one of
+  /// Tick's.
   TaskItem get item {
     DateTime? added;
     DateTime? updated;
-    var found = false;
-    final text = rest.replaceAllMapped(_field, (match) {
+    final id = this.id;
+    var found = id != null;
+    final words = id == null ? rest : rest.replaceFirst(_blockId, '');
+    final text = words.replaceAllMapped(_field, (match) {
       final at = DateTime.tryParse(match[2]!);
       if (at == null) return match[0]!;
       found = true;
@@ -360,14 +458,21 @@ class _TaskLine extends _Line {
       done: done,
       added: added,
       updated: updated,
+      id: id,
     );
   }
 
-  /// [text] followed by Tick's fields, for those that are set.
-  static String compose(String text, DateTime? added, DateTime? updated) => [
+  /// [text] followed by Tick's fields and the ID, for those that are set.
+  static String compose(
+    String text,
+    DateTime? added,
+    DateTime? updated,
+    String? id,
+  ) => [
     text,
     if (added != null) '[added:: ${_stamp(added)}]',
     if (updated != null) '[updated:: ${_stamp(updated)}]',
+    if (id != null) '^$id',
   ].join(' ');
 
   /// Local time to the minute, e.g. `2026-12-03T14:32`.

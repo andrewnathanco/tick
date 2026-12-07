@@ -11,7 +11,7 @@ import 'package:tick/screens/settings/widgets/settings_section.dart';
 /// show a message for).
 enum ItemAction { copy, delete }
 
-/// Opens the details of [item], which is at [index] in [list]: its text to
+/// Opens the details of [item], in [list]: its text to
 /// edit, where it lives, and actions (mark done, copy, delete).
 ///
 /// Edits and the done toggle are saved from the sheet. Copy and delete close
@@ -21,14 +21,13 @@ Future<ItemAction?> showItemSheet(
   BuildContext context, {
   required ListCubit list,
   required String listName,
-  required int index,
   required TaskItem item,
 }) => showAppSheet<ItemAction>(
   context,
   title: 'Item',
   child: BlocProvider.value(
     value: list,
-    child: ItemDetails(listName: listName, index: index, item: item),
+    child: ItemDetails(listName: listName, item: item),
   ),
 );
 
@@ -39,7 +38,6 @@ Future<void> openItemDetails(
   BuildContext context, {
   required ListCubit list,
   required String listName,
-  required int index,
   required TaskItem item,
   double messageBottom = 0,
 }) async {
@@ -61,7 +59,6 @@ Future<void> openItemDetails(
     context,
     list: list,
     listName: listName,
-    index: index,
     item: item,
   );
   switch (action) {
@@ -69,8 +66,8 @@ Future<void> openItemDetails(
       await Clipboard.setData(ClipboardData(text: item.text));
       showMessage('Copied');
     case ItemAction.delete:
-      final line = await list.remove(index, item);
-      if (line == null) {
+      final removed = await list.remove(item);
+      if (removed == null) {
         showMessage('Couldn\'t delete "${item.text}"');
         return;
       }
@@ -79,7 +76,7 @@ Future<void> openItemDetails(
         'Deleted "${item.text}"',
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => list.restore(index, line),
+          onPressed: () => list.restore(removed.index, removed.line),
         ),
       );
     case null:
@@ -89,15 +86,9 @@ Future<void> openItemDetails(
 
 /// The body of the item sheet. Needs a [ListCubit] above it.
 class ItemDetails extends StatefulWidget {
-  const ItemDetails({
-    super.key,
-    required this.listName,
-    required this.index,
-    required this.item,
-  });
+  const ItemDetails({super.key, required this.listName, required this.item});
 
   final String listName;
-  final int index;
   final TaskItem item;
 
   @override
@@ -133,11 +124,7 @@ class _ItemDetailsState extends State<ItemDetails> {
   Future<void> _save() async {
     if (!_changed || _saving) return;
     setState(() => _saving = true);
-    final saved = await context.read<ListCubit>().edit(
-      widget.index,
-      widget.item,
-      _text.text,
-    );
+    final saved = await context.read<ListCubit>().edit(widget.item, _text.text);
     if (!mounted) return;
     if (saved) {
       Navigator.of(context).pop();
@@ -151,11 +138,7 @@ class _ItemDetailsState extends State<ItemDetails> {
 
   Future<void> _toggleDone() async {
     final navigator = Navigator.of(context);
-    await context.read<ListCubit>().setDone(
-      widget.index,
-      widget.item,
-      !widget.item.done,
-    );
+    await context.read<ListCubit>().setDone(widget.item, !widget.item.done);
     navigator.pop();
   }
 

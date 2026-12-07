@@ -5,28 +5,37 @@ import 'package:tick/models/list_ref.dart';
 
 export 'package:tick/models/list_ref.dart';
 
-/// The item at an index no longer matches what the caller saw, because the
-/// file changed in the meantime (for example, edited on another device) and
-/// the item can't be found anymore.
+/// There's no item with the ID the caller had: the file changed in the
+/// meantime (the item was deleted on another device, say).
 class ListItemChanged implements Exception {
-  const ListItemChanged(this.path, this.item);
+  const ListItemChanged(this.path, this.id);
 
   final String path;
-  final TaskItem item;
+  final String id;
 
   @override
-  String toString() => 'ListItemChanged: $item in $path';
+  String toString() => 'ListItemChanged: ^$id in $path';
 }
 
 /// The vault's lists, all in the `Tick/Lists` folder: the Inbox, where
 /// quick capture goes, and named lists. Each is a markdown file of tasks.
+///
+/// Every item has an ID ([TaskItem.id]), and changes find items by it. A
+/// list read with items that have none (added in Obsidian, say), or share
+/// one, is given IDs and saved straight away; every save checks the same.
 class ListsRepository {
-  /// [now] gives the time items are stamped with; tests pass a fixed one.
-  ListsRepository(this._vault, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  /// [now] gives the time items are stamped with, and [newId] new item IDs;
+  /// tests pass fixed ones.
+  ListsRepository(
+    this._vault, {
+    DateTime Function()? now,
+    String Function()? newId,
+  }) : _now = now ?? DateTime.now,
+       _newId = newId ?? TaskList.randomId;
 
   final VaultRepository _vault;
   final DateTime Function() _now;
+  final String Function() _newId;
 
   static const inboxPath = ListRef.inboxPath;
   static const listsFolder = ListRef.folder;
@@ -63,6 +72,7 @@ class ListsRepository {
   Future<DateTime?> modified(String path) => _vault.modified(path);
 
   /// The list at [path], or an empty list if its file doesn't exist yet.
+  /// Items without IDs are given them, and the file saved.
   ///
   /// Waits for changes already queued, so it never shows a list from just
   /// before an edit was saved.
@@ -72,7 +82,11 @@ class ListsRepository {
   /// otherwise wait on itself.
   Future<TaskList> _read(String path) async {
     if (!await _vault.exists(path)) return TaskList.empty();
-    return TaskList.parse(await _vault.read(path));
+    final list = TaskList.parse(await _vault.read(path));
+    if (!list.needsIds) return list;
+    final stamped = list.withIds(_newId);
+    await _vault.write(path, stamped.toMarkdown());
+    return stamped;
   }
 
   /// Adds [text] to the bottom of the list at [path], creating the file if
@@ -81,7 +95,7 @@ class ListsRepository {
     if (text.trim().isEmpty) {
       throw ArgumentError.value(text, 'text', 'must not be empty');
     }
-    return _update(path, (list) => list.addItem(text, now: _now()));
+    return _update(path, (list) => _add(list, text, _now()));
   }
 
   /// Adds each of [texts] to the bottom of the list at [path], in order, in
@@ -93,39 +107,42 @@ class ListsRepository {
     }
     return _update(path, (list) {
       final now = _now();
-      return texts.fold(list, (list, text) => list.addItem(text, now: now));
+      return texts.fold(list, (list, text) => _add(list, text, now));
     });
   }
 
-  /// Checks or unchecks [item], which the caller saw at [index].
-  ///
-  /// If the file changed since and [index] holds something else, the first
-  /// matching item is used instead; if there's none, throws
-  /// [ListItemChanged].
-  Future<TaskList> setDone(String path, int index, TaskItem item, bool done) =>
-      _update(
-        path,
-        (list) =>
-            list.setDone(_find(path, list, index, item), done, now: _now()),
-      );
+  TaskList _add(TaskList list, String text, DateTime now) {
+    final taken = {for (final item in list.items) ?item.id};
+    var id = _newId();
+    while (taken.contains(id)) {
+      id = _newId();
+    }
+    return list.addItem(text, now: now, id: id);
+  }
 
-  /// Removes [item], which the caller saw at [index]. Found the same way as
-  /// in [setDone].
+  /// Checks or unchecks the item with [id]. Throws [ListItemChanged] if
+  /// there's none (it was deleted elsewhere, say).
+  Future<TaskList> setDone(String path, String id, bool done) => _update(
+    path,
+    (list) => list.setDone(_find(path, list, id), done, now: _now()),
+  );
+
+  /// Removes the item with [id]. Throws [ListItemChanged] if there's none.
   ///
-  /// Returns the updated list and the line removed, exactly as written, for
-  /// [insertLine] to put back.
-  Future<({TaskList list, String line})> removeItem(
+  /// Returns the updated list, and the line removed, exactly as written, and
+  /// where it was, for [insertLine] to put back.
+  Future<({TaskList list, String line, int index})> removeItem(
     String path,
-    int index,
-    TaskItem item,
+    String id,
   ) async {
     late String line;
+    late int index;
     final list = await _update(path, (list) {
-      final at = _find(path, list, index, item);
-      line = list.lineOf(at);
-      return list.removeItem(at);
+      index = _find(path, list, id);
+      line = list.lineOf(index);
+      return list.removeItem(index);
     });
-    return (list: list, line: line);
+    return (list: list, line: line, index: index);
   }
 
   /// Puts back a [line] that [removeItem] took out, as item [index] (or at
@@ -134,28 +151,18 @@ class ListsRepository {
   Future<TaskList> insertLine(String path, int index, String line) =>
       _update(path, (list) => list.insertLine(index, line));
 
-  /// Changes [item]'s text, which the caller saw at [index]. Found the same
-  /// way as in [setDone]. Throws [ArgumentError] if [text] is empty.
-  Future<TaskList> editItem(
-    String path,
-    int index,
-    TaskItem item,
-    String text,
-  ) async {
+  /// Changes the text of the item with [id], keeping its ID. Throws
+  /// [ListItemChanged] if there's none, and [ArgumentError] if [text] is
+  /// empty.
+  Future<TaskList> editItem(String path, String id, String text) async {
     if (text.trim().isEmpty) {
       throw ArgumentError.value(text, 'text', 'must not be empty');
     }
     return _update(
       path,
-      (list) =>
-          list.editItem(_find(path, list, index, item), text, now: _now()),
+      (list) => list.editItem(_find(path, list, id), text, now: _now()),
     );
   }
-
-  /// Puts [item] back at [index] (or at the bottom, if the list is now
-  /// shorter), creating the file if needed. Used to undo [removeItem].
-  Future<TaskList> insertItem(String path, int index, TaskItem item) =>
-      _update(path, (list) => list.insertItem(index, item));
 
   /// Why [name] can't be used for a list, or null if it can.
   ///
@@ -251,18 +258,15 @@ class ListsRepository {
 
   Future<TaskList> _update(String path, TaskList Function(TaskList) change) =>
       _serialized(() async {
-        final updated = change(await _read(path));
+        // a line put back by Undo can bring an ID that's since been used
+        final updated = change(await _read(path)).withIds(_newId);
         await _vault.write(path, updated.toMarkdown());
         return updated;
       });
 
-  static int _find(String path, TaskList list, int index, TaskItem item) {
-    final items = list.items;
-    if (index >= 0 && index < items.length && items[index] == item) {
-      return index;
-    }
-    final found = items.indexOf(item);
-    if (found == -1) throw ListItemChanged(path, item);
-    return found;
+  static int _find(String path, TaskList list, String id) {
+    final index = list.indexOf(id);
+    if (index == -1) throw ListItemChanged(path, id);
+    return index;
   }
 }

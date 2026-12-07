@@ -13,8 +13,8 @@ void main() {
   Future<void> openSearch(WidgetTester tester) async {
     picked = null;
     final vault = InMemoryVaultRepository({
-      'Tick/Lists/Inbox.md': '- [ ] call mum\n- [x] buy milk\n',
-      'Tick/Lists/Groceries.md': '- [ ] Oat milk\n',
+      'Tick/Lists/Inbox.md': '- [ ] call mum ^c\n- [x] buy milk ^b\n',
+      'Tick/Lists/Groceries.md': '- [ ] Oat milk ^o\n',
     });
 
     await tester.pumpWidget(
@@ -81,8 +81,7 @@ void main() {
       picked?.list,
       const ListRef(path: 'Tick/Lists/Groceries.md', name: 'Groceries'),
     );
-    expect(picked?.hit?.item, const TaskItem('Oat milk'));
-    expect(picked?.hit?.index, 0);
+    expect(picked?.hit?.item, const TaskItem('Oat milk', id: 'o'));
   });
 
   testWidgets('tapping a list returns it', (tester) async {

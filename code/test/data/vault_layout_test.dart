@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tick/data/in_memory_vault_repository.dart';
 import 'package:tick/data/vault_layout.dart';
+import 'package:tick/data/vault_migrations/give_items_ids.dart';
+import 'package:tick/data/vault_migrations/move_hide_done_to_frontmatter.dart';
+import 'package:tick/data/vault_migrations/move_lists_into_tick_folder.dart';
+import 'package:tick/data/vault_migrations/split_tick_settings.dart';
 import 'package:tick/data/vault_repository.dart';
 
 /// A step that records running, can fail the first [failures] times, and
@@ -40,8 +44,8 @@ void main() {
     return VaultLayout(vault, migrations: steps);
   }
 
-  test('this Tick is on version 3', () {
-    expect(VaultLayout(InMemoryVaultRepository()).current, 3);
+  test('this Tick is on version 4', () {
+    expect(VaultLayout(InMemoryVaultRepository()).current, 4);
   });
 
   group('version', () {
@@ -132,7 +136,17 @@ void main() {
             '"emoji": "⭐", "action": {"type": "addToList", '
             '"list": "Inbox.md"}}]}',
       });
-      final layout = VaultLayout(vault);
+      var count = 0;
+      final layout = VaultLayout(
+        vault,
+        migrations: [
+          const SplitTickSettings(),
+          const MoveListsIntoTickFolder(),
+          const MoveHideDoneToFrontmatter(),
+          GiveItemsIds(newId: () => 'id${++count}'),
+        ],
+      );
+      expect(layout.migrations.length, VaultLayout.defaultMigrations.length);
       expect(await layout.check(), VaultLayoutStatus.outOfDate);
 
       await layout.upgrade();
@@ -144,11 +158,12 @@ void main() {
         '.tick/lists.json',
         '.tick/commands.json',
       });
-      expect(vault.files[path], '{\n  "version": 3\n}\n');
+      expect(vault.files[path], '{\n  "version": 4\n}\n');
       expect(
         vault.files['Tick/Lists/Groceries.md'],
-        '---\ntick-hide-done: true\n---\n- [ ] eggs\n',
+        '---\ntick-hide-done: true\n---\n- [ ] eggs ^id1\n',
       );
+      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk ^id2\n');
       expect(vault.files['.tick/lists.json'], isNot(contains('"lists"')));
       expect(
         vault.files['.tick/lists.json'],

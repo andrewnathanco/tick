@@ -14,9 +14,10 @@ void main() {
     search = SearchCubit(
       ListsRepository(
         InMemoryVaultRepository({
-          'Tick/Lists/Inbox.md': '- [ ] call mum\n- [x] buy milk\n',
-          'Tick/Lists/Groceries.md': '# Shop\n- [ ] Oat milk\n- [ ] eggs\n',
-          'Tick/Lists/Gift ideas.md': '- [ ] book for Sam\n',
+          'Tick/Lists/Inbox.md': '- [ ] call mum ^c\n- [x] buy milk ^b\n',
+          'Tick/Lists/Groceries.md':
+              '# Shop\n- [ ] Oat milk ^o\n- [ ] eggs ^e\n',
+          'Tick/Lists/Gift ideas.md': '- [ ] book for Sam ^s\n',
         }),
       ),
     );
@@ -34,11 +35,10 @@ void main() {
     final results = search.search('MILK');
 
     expect(results.items, [
-      (list: groceries, index: 0, item: const TaskItem('Oat milk')),
+      (list: groceries, item: const TaskItem('Oat milk', id: 'o')),
       (
         list: ListRef.inbox,
-        index: 1,
-        item: const TaskItem('buy milk', done: true),
+        item: const TaskItem('buy milk', done: true, id: 'b'),
       ),
     ]);
   });

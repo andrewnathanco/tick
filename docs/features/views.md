@@ -10,7 +10,8 @@ everything open across Groceries and Inbox.
 - **Shown grouped** under each source list's name, in list order.
 - **Its own filters only.** The source lists' filters and hide done don't
   apply in a view.
-- Ticking or editing an item in a view changes it in its own list's file.
+- Ticking or editing an item in a view changes it in its own list's file,
+  found there by its [ID](../architecture/list-files.md#item-ids-built).
 - A view can be the **default list**, can be **opened by a command**, and
   appears in the **list picker**.
 - Deleting a view deletes only the view's file, never items.
@@ -22,5 +23,3 @@ everything open across Groceries and Inbox.
 - Quick capture while a view is showing: disabled, or into one of its
   lists.
 - Whether a list and a view may share a name.
-- How items are identified across files; see
-  [open questions](../open-questions.md).

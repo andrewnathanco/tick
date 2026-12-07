@@ -5,13 +5,15 @@ import 'package:tick/data/task_list_format.dart';
 
 import '../helpers/clock.dart';
 
+const milk = TaskItem('milk', id: 'm');
+
 void main() {
   late InMemoryVaultRepository vault;
   late ListsRepository lists;
 
   void given(Map<String, String> files) {
     vault = InMemoryVaultRepository(files);
-    lists = ListsRepository(vault, now: testNow);
+    lists = ListsRepository(vault, now: testNow, newId: countingIds());
   }
 
   setUp(() => given({}));
@@ -64,14 +66,35 @@ void main() {
 
   group('read', () {
     test('reads a list file', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
-      expect((await lists.read('Tick/Lists/Inbox.md')).items, const [
-        TaskItem('milk'),
-      ]);
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
+      expect((await lists.read('Tick/Lists/Inbox.md')).items, const [milk]);
+    });
+
+    test('gives items without an ID one, and saves them', () async {
+      given({'Tick/Lists/Inbox.md': '# Shop\n- [ ] milk ^m\n- [ ] eggs\n'});
+      final list = await lists.read('Tick/Lists/Inbox.md');
+      expect(list.items, const [milk, TaskItem('eggs', id: 'id1')]);
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '# Shop\n- [ ] milk ^m\n- [ ] eggs ^id1\n',
+      );
+    });
+
+    test('gives an item sharing an ID above it a new one', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n- [ ] milk ^m\n'});
+      final list = await lists.read('Tick/Lists/Inbox.md');
+      expect(list.items.map((item) => item.id), ['m', 'id1']);
+    });
+
+    test('doesn\'t save a list whose items all have IDs', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
+      final before = await vault.modified('Tick/Lists/Inbox.md');
+      await lists.read('Tick/Lists/Inbox.md');
+      expect(await vault.modified('Tick/Lists/Inbox.md'), before);
     });
 
     test('waits for edits already queued', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       final adding = lists.addItem(
         'Tick/Lists/Inbox.md',
         'eggs',
@@ -79,28 +102,38 @@ void main() {
       final list = await lists.read('Tick/Lists/Inbox.md');
       await adding;
 
-      expect(list.items, [const TaskItem('milk'), added('eggs')]);
+      expect(list.items, [milk, added('eggs', 'id1')]);
     });
 
     test('treats a missing file as an empty list', () async {
       expect((await lists.read('Tick/Lists/Inbox.md')).items, isEmpty);
+      expect(vault.files, isEmpty);
     });
   });
 
   group('addItem', () {
     test('creates the file for the first item', () async {
       await lists.addItem('Tick/Lists/Inbox.md', 'milk');
-      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk$addedStamp\n');
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '- [ ] milk$addedStamp ^id1\n',
+      );
     });
 
     test('adds to the bottom and returns the updated list', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       final updated = await lists.addItem('Tick/Lists/Inbox.md', 'eggs');
-      expect(updated.items, [const TaskItem('milk'), added('eggs')]);
+      expect(updated.items, [milk, added('eggs', 'id1')]);
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] milk\n- [ ] eggs$addedStamp\n',
+        '- [ ] milk ^m\n- [ ] eggs$addedStamp ^id1\n',
       );
+    });
+
+    test('passes over an ID already in the list', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^id1\n'});
+      final updated = await lists.addItem('Tick/Lists/Inbox.md', 'eggs');
+      expect(updated.items.last.id, 'id2');
     });
 
     test('keeps quick successive adds in order without losing any', () async {
@@ -109,7 +142,7 @@ void main() {
           lists.addItem('Tick/Lists/Inbox.md', 'item $i'),
       ]);
       expect((await lists.read('Tick/Lists/Inbox.md')).items, [
-        for (var i = 0; i < 20; i++) added('item $i'),
+        for (var i = 0; i < 20; i++) added('item $i', 'id${i + 1}'),
       ]);
     });
 
@@ -124,19 +157,21 @@ void main() {
 
   group('addItems', () {
     test('adds every item in order, in one save', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       final updated = await lists.addItems('Tick/Lists/Inbox.md', [
         'eggs',
         'bread',
       ]);
       expect(updated.items, [
-        const TaskItem('milk'),
-        added('eggs'),
-        added('bread'),
+        milk,
+        added('eggs', 'id1'),
+        added('bread', 'id2'),
       ]);
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] milk\n- [ ] eggs$addedStamp\n- [ ] bread$addedStamp\n',
+        '- [ ] milk ^m\n'
+        '- [ ] eggs$addedStamp ^id1\n'
+        '- [ ] bread$addedStamp ^id2\n',
       );
     });
 
@@ -154,102 +189,97 @@ void main() {
   });
 
   group('setDone', () {
-    test('checks the item at the index', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
-      await lists.setDone(
-        'Tick/Lists/Inbox.md',
-        1,
-        const TaskItem('eggs'),
-        true,
-      );
+    test('checks the item with the ID', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n- [ ] eggs ^e\n'});
+      await lists.setDone('Tick/Lists/Inbox.md', 'e', true);
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] milk\n- [x] eggs$updatedStamp\n',
+        '- [ ] milk ^m\n- [x] eggs$updatedStamp ^e\n',
       );
     });
 
-    test('finds the item if the file changed and it moved', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] new\n- [ ] milk\n- [ ] eggs\n'});
-      // the caller saw eggs at index 1, before "new" was added elsewhere
-      await lists.setDone(
-        'Tick/Lists/Inbox.md',
-        1,
-        const TaskItem('eggs'),
-        true,
-      );
+    test('finds it wherever it moved to', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] eggs ^e\n- [ ] milk ^m\n'});
+      await lists.setDone('Tick/Lists/Inbox.md', 'e', true);
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] new\n- [ ] milk\n- [x] eggs$updatedStamp\n',
+        '- [x] eggs$updatedStamp ^e\n- [ ] milk ^m\n',
+      );
+    });
+
+    test('tells apart items with the same text', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^a\n- [ ] milk ^b\n'});
+      await lists.setDone('Tick/Lists/Inbox.md', 'b', true);
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '- [ ] milk ^a\n- [x] milk$updatedStamp ^b\n',
       );
     });
 
     test('throws ListItemChanged if the item is gone', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       await expectLater(
-        lists.setDone('Tick/Lists/Inbox.md', 0, const TaskItem('eggs'), true),
+        lists.setDone('Tick/Lists/Inbox.md', 'e', true),
         throwsA(isA<ListItemChanged>()),
       );
-      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk\n'); // unchanged
+      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk ^m\n');
     });
 
     test('a failed change does not block later ones', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       await expectLater(
-        lists.setDone('Tick/Lists/Inbox.md', 0, const TaskItem('gone'), true),
+        lists.setDone('Tick/Lists/Inbox.md', 'gone', true),
         throwsA(isA<ListItemChanged>()),
       );
       await lists.addItem('Tick/Lists/Inbox.md', 'eggs');
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] milk\n- [ ] eggs$addedStamp\n',
+        '- [ ] milk ^m\n- [ ] eggs$addedStamp ^id1\n',
       );
     });
   });
 
   group('removeItem', () {
-    test('removes the item', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
-      await lists.removeItem('Tick/Lists/Inbox.md', 0, const TaskItem('milk'));
-      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] eggs\n');
+    test('removes the item, saying where it was', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n- [ ] eggs ^e\n'});
+      final removed = await lists.removeItem('Tick/Lists/Inbox.md', 'e');
+      expect(removed.index, 1);
+      expect(removed.line, '- [ ] eggs ^e');
+      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk ^m\n');
     });
 
     test('throws ListItemChanged if the item is gone', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       await expectLater(
-        lists.removeItem('Tick/Lists/Inbox.md', 0, const TaskItem('eggs')),
+        lists.removeItem('Tick/Lists/Inbox.md', 'e'),
         throwsA(isA<ListItemChanged>()),
       );
     });
   });
 
   group('editItem', () {
-    test('changes the item text', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n- [ ] eggs\n'});
-      await lists.editItem(
-        'Tick/Lists/Inbox.md',
-        1,
-        const TaskItem('eggs'),
-        'ten eggs',
-      );
+    test('changes the item text, keeping its ID', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n- [ ] eggs ^e\n'});
+      await lists.editItem('Tick/Lists/Inbox.md', 'e', 'ten eggs');
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] milk\n- [ ] ten eggs$updatedStamp\n',
+        '- [ ] milk ^m\n- [ ] ten eggs$updatedStamp ^e\n',
       );
     });
 
     test('rejects empty text', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       await expectLater(
-        lists.editItem('Tick/Lists/Inbox.md', 0, const TaskItem('milk'), '  '),
+        lists.editItem('Tick/Lists/Inbox.md', 'm', '  '),
         throwsArgumentError,
       );
-      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk\n');
+      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk ^m\n');
     });
 
     test('throws ListItemChanged if the item is gone', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n'});
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
       await expectLater(
-        lists.editItem('Tick/Lists/Inbox.md', 0, const TaskItem('eggs'), 'x'),
+        lists.editItem('Tick/Lists/Inbox.md', 'e', 'x'),
         throwsA(isA<ListItemChanged>()),
       );
     });
@@ -257,66 +287,57 @@ void main() {
 
   group('times', () {
     test('an edit keeps when the item was added', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk [added:: 2026-11-01T08:00]\n'});
-      await lists.editItem(
-        'Tick/Lists/Inbox.md',
-        0,
-        TaskItem('milk', added: DateTime(2026, 11, 1, 8)),
-        'oat milk',
-      );
+      given({
+        'Tick/Lists/Inbox.md': '- [ ] milk [added:: 2026-11-01T08:00] ^m\n',
+      });
+      await lists.editItem('Tick/Lists/Inbox.md', 'm', 'oat milk');
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] oat milk [added:: 2026-11-01T08:00]$updatedStamp\n',
+        '- [ ] oat milk [added:: 2026-11-01T08:00]$updatedStamp ^m\n',
       );
     });
 
     test('checking off an item already done changes nothing', () async {
-      given({'Tick/Lists/Inbox.md': '- [x] milk\n'});
-      await lists.setDone(
-        'Tick/Lists/Inbox.md',
-        0,
-        const TaskItem('milk', done: true),
-        true,
-      );
-      expect(vault.files['Tick/Lists/Inbox.md'], '- [x] milk\n');
+      given({'Tick/Lists/Inbox.md': '- [x] milk ^m\n'});
+      await lists.setDone('Tick/Lists/Inbox.md', 'm', true);
+      expect(vault.files['Tick/Lists/Inbox.md'], '- [x] milk ^m\n');
     });
 
     test('a later change replaces the updated time', () async {
       given({
-        'Tick/Lists/Inbox.md': '- [x] milk [updated:: 2026-11-01T08:00]\n',
+        'Tick/Lists/Inbox.md': '- [x] milk [updated:: 2026-11-01T08:00] ^m\n',
       });
-      await lists.setDone(
-        'Tick/Lists/Inbox.md',
-        0,
-        TaskItem('milk', done: true, updated: DateTime(2026, 11, 1, 8)),
-        false,
+      await lists.setDone('Tick/Lists/Inbox.md', 'm', false);
+      expect(
+        vault.files['Tick/Lists/Inbox.md'],
+        '- [ ] milk$updatedStamp ^m\n',
       );
-      expect(vault.files['Tick/Lists/Inbox.md'], '- [ ] milk$updatedStamp\n');
     });
   });
 
   group('insertLine', () {
     test('undoes a remove exactly, indent and fields included', () async {
       const file =
-          '- [ ] milk\n  * [x] eggs [added:: 2026-11-01T08:00] [due:: soon]\n- [ ] bread\n';
+          '- [ ] milk ^m\n'
+          '  * [x] eggs [added:: 2026-11-01T08:00] [due:: soon] ^e\n'
+          '- [ ] bread ^b\n';
       given({'Tick/Lists/Inbox.md': file});
-      final eggs = (await lists.read('Tick/Lists/Inbox.md')).items[1];
-      final removed = await lists.removeItem('Tick/Lists/Inbox.md', 1, eggs);
+      final removed = await lists.removeItem('Tick/Lists/Inbox.md', 'e');
       expect(removed.list.items.map((i) => i.text), ['milk', 'bread']);
-      await lists.insertLine('Tick/Lists/Inbox.md', 1, removed.line);
+      await lists.insertLine(
+        'Tick/Lists/Inbox.md',
+        removed.index,
+        removed.line,
+      );
       expect(vault.files['Tick/Lists/Inbox.md'], file);
     });
-  });
 
-  group('insertItem', () {
-    test('undoes a remove', () async {
-      given({'Tick/Lists/Inbox.md': '- [ ] milk\n- [x] eggs\n- [ ] bread\n'});
-      const eggs = TaskItem('eggs', done: true);
-      await lists.removeItem('Tick/Lists/Inbox.md', 1, eggs);
-      await lists.insertItem('Tick/Lists/Inbox.md', 1, eggs);
+    test('a line put back with an ID used since gets a new one', () async {
+      given({'Tick/Lists/Inbox.md': '- [ ] milk ^m\n'});
+      await lists.insertLine('Tick/Lists/Inbox.md', 1, '- [ ] other ^m');
       expect(
         vault.files['Tick/Lists/Inbox.md'],
-        '- [ ] milk\n- [x] eggs\n- [ ] bread\n',
+        '- [ ] milk ^m\n- [ ] other ^id1\n',
       );
     });
   });

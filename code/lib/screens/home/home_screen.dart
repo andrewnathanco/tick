@@ -148,7 +148,6 @@ class _HomeViewState extends State<_HomeView> {
         context,
         list: _list,
         listName: pick.list.name,
-        index: hit.index,
         item: hit.item,
         messageBottom: _padClearance,
       );

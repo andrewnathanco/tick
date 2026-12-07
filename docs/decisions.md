@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-07: Every item has an ID (version 4)
+
+- Each item ends with an Obsidian block ID (`^t3k9a2`), 6 random letters
+  and digits, unique within its list.
+- Tick finds items only by ID, with no fallback to position or text.
+- Items without one (written in another app) get one when Tick reads the
+  list, which saves it straight away. Version 4 gives every existing item
+  one.
+
+**Why:** One way to find an item is simpler and more reliable than a
+fallback. IDs also let items share text, move between lists, and later
+carry notes and reminders that point at them.
+
 ## 2026-12-04: Hide done lives in frontmatter (version 3)
 
 - `tick-hide-done: true` in the list's frontmatter, written only when on.

@@ -3,7 +3,7 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
 
 /// An item that matched, and where it is.
-typedef ItemHit = ({ListRef list, int index, TaskItem item});
+typedef ItemHit = ({ListRef list, TaskItem item});
 
 /// What was picked from search results: a list, or an item in it.
 typedef SearchPick = ({ListRef list, ItemHit? hit});
@@ -45,9 +45,9 @@ class SearchCubit extends Cubit<List<(ListRef, TaskList)>?> {
     final done = <ItemHit>[];
     for (final (list, contents) in loaded) {
       if (list.name.toLowerCase().contains(needle)) lists.add(list);
-      for (final (index, item) in contents.items.indexed) {
+      for (final item in contents.items) {
         if (!item.text.toLowerCase().contains(needle)) continue;
-        (item.done ? done : open).add((list: list, index: index, item: item));
+        (item.done ? done : open).add((list: list, item: item));
       }
     }
     return (lists: lists, items: [...open, ...done]);

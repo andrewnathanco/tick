@@ -29,8 +29,8 @@ void main() {
   /// [action] (none if null, as if saved before actions existed).
   Future<void> showHome(WidgetTester tester, CommandAction? action) async {
     vault = InMemoryVaultRepository({
-      'Tick/Lists/Inbox.md': '- [ ] milk\n',
-      'Tick/Lists/Groceries.md': '- [ ] eggs\n',
+      'Tick/Lists/Inbox.md': '- [ ] milk ^m\n',
+      'Tick/Lists/Groceries.md': '- [ ] eggs ^e\n',
     });
     settings = VaultSettingsCubit(VaultSettingsRepository(vault));
     final commands = CommandsCubit(CommandsRepository(vault));
@@ -51,7 +51,7 @@ void main() {
 
     await tester.pumpWidget(
       RepositoryProvider.value(
-        value: ListsRepository(vault, now: testNow),
+        value: ListsRepository(vault, now: testNow, newId: countingIds()),
         child: MultiBlocProvider(
           providers: [
             BlocProvider.value(value: settings),
@@ -116,7 +116,7 @@ void main() {
 
     expect(
       vault.files['Tick/Lists/Groceries.md'],
-      '- [ ] eggs\n- [ ] bread$addedStamp\n',
+      '- [ ] eggs ^e\n- [ ] bread$addedStamp ^id1\n',
     );
     await tester.tapAt(const Offset(10, 10)); // close the sheet
     await tester.pumpAndSettle();
@@ -209,7 +209,7 @@ void main() {
 
       await vault.write(
         'Tick/Lists/Inbox.md',
-        '- [ ] milk\n- [ ] eggs\n',
+        '- [ ] milk ^m\n- [ ] eggs ^e\n',
       ); // Obsidian
       await leaveAndReturn(tester);
 
@@ -238,7 +238,10 @@ void main() {
       // the first check notes the file's time
       await tester.pump(const Duration(seconds: 2));
 
-      await vault.write('Tick/Lists/Inbox.md', '- [ ] milk\n- [ ] eggs\n');
+      await vault.write(
+        'Tick/Lists/Inbox.md',
+        '- [ ] milk ^m\n- [ ] eggs ^e\n',
+      );
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
@@ -269,7 +272,10 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
 
-      await vault.write('Tick/Lists/Inbox.md', '- [ ] milk\n- [ ] eggs\n');
+      await vault.write(
+        'Tick/Lists/Inbox.md',
+        '- [ ] milk ^m\n- [ ] eggs ^e\n',
+      );
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 

@@ -65,6 +65,7 @@ it). Updating always runs every step, so only the list is affected.
 | 1 | `defaultList` (and each list's filter, `lists`) move from `.tick/settings.json` to `.tick/lists.json`; `settings.json` keeps `version`, and any keys it doesn't know. | Built |
 | 2 | `Inbox.md` → `Tick/Lists/Inbox.md`, `Lists/*.md` → `Tick/Lists/*.md`; list paths in commands, the default list and each list's settings follow. A file already there with different contents is never overwritten: the moving list takes a free name ("Inbox 2.md"). Non-markdown files in `Lists/` stay put, and the old folder is left behind (empty, if nothing else was in it). | Built |
 | 3 | Each list's "hide done" moves from `.tick/lists.json` (`"lists": {path: {"filter": …}}`) to its frontmatter (`tick-hide-done: true`). Other per-list keys stay; `lists` goes if nothing's left in it. Lists that are gone are skipped. | Built |
+| 4 | Every item in `Tick/Lists/*.md` gets an ID at the end of its line (`^t3k9a2`), and items sharing an ID get new ones. Nothing else in the files changes; lists already done are left alone. See [item IDs](list-files.md#item-ids-built). | Built |
 
 ## Before versions (version 0)
 

@@ -36,7 +36,7 @@ void main() {
       'Tick/Lists/Inbox.md': '',
       'Tick/Lists/Groceries.md':
           '${hideDone ? '---\ntick-hide-done: true\n---\n' : ''}'
-          '- [ ] milk\n- [ ] eggs\n',
+          '- [ ] milk ^m\n- [ ] eggs ^e\n',
       'Tick/Lists/Work.md': '',
     });
     settings = VaultSettingsCubit(VaultSettingsRepository(vault));
@@ -147,7 +147,10 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
-      expect(vault.files['Tick/Lists/Shopping.md'], '- [ ] milk\n- [ ] eggs\n');
+      expect(
+        vault.files['Tick/Lists/Shopping.md'],
+        '- [ ] milk ^m\n- [ ] eggs ^e\n',
+      );
       expect(vault.files.containsKey('Tick/Lists/Groceries.md'), isFalse);
       expect(settings.state?.defaultList, shopping);
       expect(renamed, shopping);
@@ -274,7 +277,7 @@ void main() {
         expect(tester.widget<Switch>(hideDoneFinder).value, isTrue);
         expect(
           vault.files['Tick/Lists/Groceries.md'],
-          '$hidden- [ ] milk\n- [ ] eggs\n',
+          '$hidden- [ ] milk ^m\n- [ ] eggs ^e\n',
         );
         expect(vault.files['Tick/Lists/Inbox.md'], ''); // only that list
 
@@ -283,7 +286,7 @@ void main() {
         expect(tester.widget<Switch>(hideDoneFinder).value, isFalse);
         expect(
           vault.files['Tick/Lists/Groceries.md'],
-          '- [ ] milk\n- [ ] eggs\n',
+          '- [ ] milk ^m\n- [ ] eggs ^e\n',
         );
       });
 

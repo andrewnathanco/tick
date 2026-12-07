@@ -5,12 +5,6 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/task_list_format.dart';
 import 'package:tick/models/list_options.dart';
 
-/// Tells an item apart from the others well enough to follow it through
-/// ticking off, which changes its done mark and updated time.
-typedef ItemKey = ({String text, DateTime? added});
-
-ItemKey keyOf(TaskItem item) => (text: item.text, added: item.added);
-
 class ListState {
   const ListState({
     this.list,
@@ -25,10 +19,10 @@ class ListState {
   /// Why the last load or change failed, if it did.
   final Object? error;
 
-  /// Items ticked off while this list was showing. A list that hides done
-  /// items keeps these on screen until you leave it, so one doesn't vanish
-  /// as you tick it.
-  final Set<ItemKey> tickedHere;
+  /// The IDs of items ticked off while this list was showing. A list that
+  /// hides done items keeps these on screen until you leave it, so one
+  /// doesn't vanish as you tick it.
+  final Set<String> tickedHere;
 
   /// The file was deleted outside Tick (in Obsidian, say). Capture would
   /// quietly make it again, so whatever shows this list should move on.
@@ -42,7 +36,7 @@ class ListState {
 
   /// Whether [item] was ticked off while this list was showing.
   bool wasTickedHere(TaskItem item) =>
-      item.done && tickedHere.contains(keyOf(item));
+      item.done && tickedHere.contains(item.id);
 }
 
 /// One list (such as the Inbox): loads it and applies changes.
@@ -136,40 +130,36 @@ class ListCubit extends Cubit<ListState> {
   Future<bool> addAll(List<String> texts) =>
       _change(() => _lists.addItems(path, texts));
 
-  Future<bool> setDone(int index, TaskItem item, bool done) => _change(
-    () => _lists.setDone(path, index, item, done),
-    ticked: (ticked) =>
-        done ? {...ticked, keyOf(item)} : ({...ticked}..remove(keyOf(item))),
-  );
+  // Items are found by ID, which every item from the repository has.
 
-  /// Removes [item], returning its line as written (for [restore]), or
-  /// null if it couldn't be removed.
-  Future<String?> remove(int index, TaskItem item) async {
-    String? line;
-    final removed = await _change(() async {
-      final result = await _lists.removeItem(path, index, item);
-      line = result.line;
-      return result.list;
-    });
-    return removed ? line : null;
-  }
-
-  /// An item ticked off here stays on screen under its new text.
-  Future<bool> edit(int index, TaskItem item, String text) {
-    TaskList? edited;
+  Future<bool> setDone(TaskItem item, bool done) {
+    final id = _idOf(item);
     return _change(
-      () async => edited = await _lists.editItem(path, index, item, text),
-      ticked: (ticked) {
-        if (!ticked.contains(keyOf(item))) return ticked;
-        final updated = {...ticked}..remove(keyOf(item));
-        final items = edited!.items;
-        if (index < items.length && items[index].added == item.added) {
-          updated.add(keyOf(items[index]));
-        }
-        return updated;
-      },
+      () => _lists.setDone(path, id, done),
+      ticked: (ticked) => done ? {...ticked, id} : ({...ticked}..remove(id)),
     );
   }
+
+  /// Removes [item], returning its line as written and where it was (for
+  /// [restore]), or null if it couldn't be removed.
+  Future<({String line, int index})?> remove(TaskItem item) async {
+    final id = _idOf(item);
+    ({String line, int index})? removed;
+    final saved = await _change(() async {
+      final result = await _lists.removeItem(path, id);
+      removed = (line: result.line, index: result.index);
+      return result.list;
+    });
+    return saved ? removed : null;
+  }
+
+  /// Changes [item]'s text. It keeps its ID, so one ticked off here stays
+  /// on screen.
+  Future<bool> edit(TaskItem item, String text) =>
+      _change(() => _lists.editItem(path, _idOf(item), text));
+
+  static String _idOf(TaskItem item) =>
+      item.id ?? (throw ArgumentError.value(item, 'item', 'has no ID'));
 
   /// Hides done items, or shows them again: see [ListOptions].
   Future<bool> setHideDone(bool hide) =>
@@ -184,7 +174,7 @@ class ListCubit extends Cubit<ListState> {
   /// was.)
   Future<bool> _change(
     Future<TaskList> Function() change, {
-    Set<ItemKey> Function(Set<ItemKey> ticked)? ticked,
+    Set<String> Function(Set<String> ticked)? ticked,
   }) async {
     try {
       final list = await change();

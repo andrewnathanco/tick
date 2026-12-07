@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:tick/data/vault_migrations/give_items_ids.dart';
 import 'package:tick/data/vault_migrations/move_hide_done_to_frontmatter.dart';
 import 'package:tick/data/vault_migrations/move_lists_into_tick_folder.dart';
 import 'package:tick/data/vault_migrations/split_tick_settings.dart';
@@ -62,6 +63,7 @@ class VaultLayout {
     SplitTickSettings(),
     MoveListsIntoTickFolder(),
     MoveHideDoneToFrontmatter(),
+    GiveItemsIds(),
   ];
 
   static const path = '.tick/settings.json';
