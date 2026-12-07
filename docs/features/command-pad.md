@@ -3,8 +3,9 @@
 The main button sits at the bottom of the home screen.
 
 - **Tap** it to add an item to the list showing (quick capture).
-- **Drag** it to show a 3 × 5 grid. The top four rows are 12 dots; the
-  bottom row is the lists button, the button's home (X), and settings.
+- **Drag** it to show a 3 × 5 grid. The top four rows are 12 **command
+  dots**. The bottom row is two **system buttons**, lists and settings,
+  with the button's home (X) between them.
 - A **chain** is a path of dots. Rest on a dot to add it; go back over the
   previous dot to step back.
 - **Letting go** runs the chain's [command](commands.md), or offers to make
@@ -14,8 +15,28 @@ The main button sits at the bottom of the home screen.
   holding records the chain, the same as letting go.
 - When a chain is one dot from a command, that dot shows the command's
   symbol (emoji or icon).
-- Dragging onto **lists** or **settings** and holding, or tapping them,
-  opens the list picker or settings. Letting go on X cancels.
+- Letting go on X cancels.
+
+## Two kinds of cell (Built)
+
+Command dots and system buttons work on different principles.
+
+| | Short | Medium | Long | Let go |
+| --- | --- | --- | --- | --- |
+| **Command dot** | Select: add it to the chain | Layer: show the target's actions | Edit the command | Trigger: run the command |
+| **System button** | Quick: arms the button | Hold: its hold action, straight away | | Its quick action, once armed |
+
+- **System buttons** are never part of a chain, and reaching one drops
+  the chain. Each has a quick action (let go on it after the short rest,
+  or tap it) and a hold action (stay on it for the medium hold; its ring
+  fills, then it acts without waiting to let go). Letting go before the
+  short rest does nothing, so flicking past one doesn't count.
+  - **Lists**: quick and hold both open the list picker, for now.
+  - **Settings**: quick opens the list's settings; hold opens the App tab.
+- The pad only reports which button and how it was pressed
+  (`ButtonPressed(button, press)`). What that does is up to the home
+  screen (`HomeCubit`), the same way chains are worked out from the
+  commands.
 
 ## Layers (Built)
 
@@ -39,10 +60,17 @@ each layer (`PadPath`). What a path means is worked out from the commands
 (`CommandsCubit.layerAfter` and `actionFor`). See
 [Commands](commands.md#targets-and-their-actions).
 
-How long each hold takes (add a dot, show actions, hold to edit, open) is the
-**pad feel**,
-set in the app settings. It's saved per device, not per vault, since it
-depends on the hand and the phone. The app settings say so under the
-Command pad section.
+How long each rest and hold takes is the **pad feel**
+(`PadFeel`), set in the app settings in two sections:
+
+- **Command dots** (`DotFeel`): select (default 10 ms), layer (400 ms)
+  and edit (1000 ms). The layer always ends at least 100 ms before edit.
+- **Lists and settings buttons** (`ButtonFeel`): quick (30 ms) and hold
+  (500 ms). Quick always ends at least 100 ms before hold.
+
+The pad takes the whole `PadFeel` as one value. It's saved per device,
+not per vault, since it depends on the hand and the phone, in the device
+settings under `"pad"` as `"dot"` and `"button"` sections. The app
+settings say so under the Command pad section.
 
 Search had the lists button's place; it needs a new way in (Open).

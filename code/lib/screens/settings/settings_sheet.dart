@@ -4,28 +4,35 @@ import 'package:tick/components/sized_tab_view.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/screens/settings/app_settings/app_settings.dart';
 import 'package:tick/screens/settings/list_settings/list_settings.dart';
+import 'package:tick/screens/settings/settings_tab.dart';
 
 export 'package:tick/screens/settings/list_settings/list_settings.dart'
     show ListChange;
+export 'package:tick/screens/settings/settings_tab.dart';
 
-/// Opens settings in a bottom sheet, on the tab for [list] (the list
-/// showing). Renaming the list calls [onRenamed] straight away, leaving
-/// settings open; deleting it closes settings with a [ListChange].
+/// Opens settings in a bottom sheet, on [tab]. [list] is the list showing,
+/// for the list's tab. Renaming the list calls [onRenamed] straight away,
+/// leaving settings open; deleting it closes settings with a [ListChange].
 Future<ListChange?> showSettingsSheet(
   BuildContext context, {
   required ListRef list,
   ValueChanged<ListRef>? onRenamed,
+  SettingsTab tab = SettingsTab.list,
 }) => showAppSheet<ListChange>(
   context,
   title: 'Settings',
   padding: EdgeInsets.zero, // the tab bar spans the sheet
-  child: SettingsSheet(list: list, onRenamed: onRenamed),
+  child: SettingsSheet(list: list, onRenamed: onRenamed, tab: tab),
 );
 
-/// The body of the settings sheet: a tab for [list]'s settings and one for
-/// the whole app.
+/// The body of the settings sheet: a tab for each [SettingsTab].
 class SettingsSheet extends StatefulWidget {
-  const SettingsSheet({super.key, required this.list, this.onRenamed});
+  const SettingsSheet({
+    super.key,
+    required this.list,
+    this.onRenamed,
+    this.tab = SettingsTab.list,
+  });
 
   /// The list settings opened for.
   final ListRef list;
@@ -33,13 +40,20 @@ class SettingsSheet extends StatefulWidget {
   /// Called when the list is renamed, with its new name.
   final ValueChanged<ListRef>? onRenamed;
 
+  /// The tab it opens on.
+  final SettingsTab tab;
+
   @override
   State<SettingsSheet> createState() => _SettingsSheetState();
 }
 
 class _SettingsSheetState extends State<SettingsSheet>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 2, vsync: this);
+  late final _tabs = TabController(
+    length: SettingsTab.values.length,
+    initialIndex: widget.tab.index,
+    vsync: this,
+  );
 
   /// The list, under its latest name.
   late ListRef _list = widget.list;
@@ -64,23 +78,22 @@ class _SettingsSheetState extends State<SettingsSheet>
       children: [
         TabBar(
           controller: _tabs,
-          tabs: [
-            const Tab(text: 'List'),
-            const Tab(text: 'App'),
-          ],
+          tabs: [for (final tab in SettingsTab.values) Tab(text: tab.label)],
         ),
         // swipeable, and only as tall as the tab showing
         SizedTabView(
           controller: _tabs,
           children: [
-            Padding(
-              padding: _tabPadding,
-              child: ListSettings(list: _list, onRenamed: _renamed),
-            ),
-            const Padding(padding: _tabPadding, child: AppSettings()),
+            for (final tab in SettingsTab.values)
+              Padding(padding: _tabPadding, child: _body(tab)),
           ],
         ),
       ],
     );
   }
+
+  Widget _body(SettingsTab tab) => switch (tab) {
+    SettingsTab.list => ListSettings(list: _list, onRenamed: _renamed),
+    SettingsTab.app => const AppSettings(),
+  };
 }

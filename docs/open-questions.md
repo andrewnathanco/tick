@@ -33,6 +33,19 @@
   nothing? (Phase 2 in [Commands](features/commands.md#phases).)
 - Where actions are arranged: the commands sheet, or on the pad itself.
 
+## Destinations
+
+On hold. See [Destinations](architecture/destinations.md#open-questions):
+
+- Whether a sheet a command opens comes up on its own, or with settings
+  underneath.
+- Which destinations a command can save.
+
+## System buttons
+
+- What the lists button's hold action should be. For now it opens the
+  picker, the same as a quick press.
+
 ## Elsewhere
 
 - Where search goes now the pad's lists button has its place.

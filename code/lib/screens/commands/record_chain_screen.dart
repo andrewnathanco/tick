@@ -34,9 +34,7 @@ class RecordChainScreen extends StatelessWidget {
       body: SafeArea(
         child: CommandPad(
           onTap: () {}, // only dragging records
-          holdDuration: feel.hold,
-          closeDuration: feel.lockIn,
-          openDuration: feel.open,
+          feel: feel,
           onResult: (result) {
             // letting go or holding on the last dot both record the
             // chain: there's nothing here to edit
@@ -44,7 +42,7 @@ class RecordChainScreen extends StatelessWidget {
                 case LockedIn(:final chain) || EditCommand(:final chain)) {
               Navigator.of(context).pop(chain);
             }
-            // search and settings do nothing here
+            // the system buttons do nothing here
           },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),

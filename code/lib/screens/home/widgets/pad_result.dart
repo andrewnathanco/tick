@@ -1,13 +1,31 @@
 import 'package:tick/screens/home/widgets/pad_layer.dart';
+import 'package:tick/screens/home/widgets/pad_layout.dart';
+
+export 'package:tick/screens/home/widgets/pad_layout.dart'
+    show SystemButton, ButtonPress;
 
 /// What happened on the command pad.
 sealed class PadResult {
   const PadResult();
 }
 
-/// The lists cell was tapped or held: pick a list to show.
-class OpenPickList extends PadResult {
-  const OpenPickList();
+/// A system button was pressed: quickly (let go on, or tapped) or held.
+/// What that does is up to whoever gets it, as with a chain.
+class ButtonPressed extends PadResult {
+  const ButtonPressed(this.button, this.press);
+
+  final SystemButton button;
+  final ButtonPress press;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ButtonPressed && other.button == button && other.press == press;
+
+  @override
+  int get hashCode => Object.hash(button, press);
+
+  @override
+  String toString() => 'ButtonPressed(${button.name}, ${press.name})';
 }
 
 /// Opens search. Nothing on the pad sends it for now: search is waiting
@@ -22,11 +40,6 @@ class EditCommand extends PadResult {
   const EditCommand(this.chain);
 
   final List<int> chain;
-}
-
-/// The settings cell was tapped or held.
-class OpenSettings extends PadResult {
-  const OpenSettings();
 }
 
 /// A chain was let go of: run its command, or offer to make one. With

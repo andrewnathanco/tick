@@ -24,14 +24,21 @@ void main() {
 
   test('saves and reads back the pad feel', () async {
     const feel = PadFeel(
-      hold: Duration(milliseconds: 120),
-      lockIn: Duration(milliseconds: 600),
-      open: Duration(milliseconds: 0),
+      dot: DotFeel(
+        select: Duration(milliseconds: 120),
+        edit: Duration(milliseconds: 600),
+      ),
+      button: ButtonFeel(
+        quick: Duration.zero,
+        hold: Duration(milliseconds: 700),
+      ),
     );
     await settings.writePadFeel(feel);
 
     expect(await settings.readPadFeel(), feel);
-    expect(await file.readAsString(), contains('"lockInMs": 600'));
+    final json = await file.readAsString();
+    expect(json, contains('"editMs": 600'));
+    expect(json, contains('"holdMs": 700'));
   });
 
   test('keeps other keys when saving', () async {
@@ -41,12 +48,16 @@ void main() {
   });
 
   test('brings saved values back within range', () async {
-    await file.writeAsString('{"pad": {"holdMs": -5, "lockInMs": 99999}}');
+    await file.writeAsString(
+      '{"pad": {"dot": {"selectMs": -5, "editMs": 99999}, '
+      '"button": {"holdMs": "slow"}}}',
+    );
     final feel = await settings.readPadFeel();
 
-    expect(feel.hold, Duration.zero);
-    expect(feel.lockIn, const Duration(milliseconds: 2000));
-    expect(feel.open, PadFeel.defaultOpen); // missing: default
+    expect(feel.dot.select, Duration.zero);
+    expect(feel.dot.edit, const Duration(milliseconds: 2000));
+    expect(feel.dot.layer, DotFeel.defaultLayer); // missing: default
+    expect(feel.button.hold, ButtonFeel.defaultHold); // unreadable: default
   });
 
   test('ignores a broken file', () async {
@@ -56,10 +67,10 @@ void main() {
 
   test('saves and reads back the layer hold', () async {
     await settings.writePadFeel(
-      const PadFeel(layer: Duration(milliseconds: 250)),
+      const PadFeel(dot: DotFeel(layer: Duration(milliseconds: 250))),
     );
     expect(
-      (await settings.readPadFeel()).layer,
+      (await settings.readPadFeel()).dot.layer,
       const Duration(milliseconds: 250),
     );
     expect(file.readAsStringSync(), contains('"layerMs": 250'));
@@ -74,12 +85,12 @@ void main() {
 
     test('saves and reads back, keeping the pad feel', () async {
       await settings.writePadFeel(
-        const PadFeel(hold: Duration(milliseconds: 50)),
+        const PadFeel(dot: DotFeel(select: Duration(milliseconds: 50))),
       );
       await settings.writeThemeMode(ThemeMode.dark);
       expect(await settings.readThemeMode(), ThemeMode.dark);
       expect(
-        (await settings.readPadFeel()).hold,
+        (await settings.readPadFeel()).dot.select,
         const Duration(milliseconds: 50),
       );
     });
@@ -95,7 +106,7 @@ void main() {
     });
 
     test('saves and reads back, keeping the pad feel', () async {
-      const feel = PadFeel(hold: Duration(milliseconds: 120));
+      const feel = PadFeel(dot: DotFeel(select: Duration(milliseconds: 120)));
       await settings.writePadFeel(feel);
       await settings.writeLastVault('Work');
 
@@ -104,7 +115,7 @@ void main() {
     });
 
     test('saving both at once keeps both', () async {
-      const feel = PadFeel(hold: Duration(milliseconds: 120));
+      const feel = PadFeel(dot: DotFeel(select: Duration(milliseconds: 120)));
       await Future.wait([
         settings.writePadFeel(feel),
         settings.writeLastVault('Work'),

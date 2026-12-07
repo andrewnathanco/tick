@@ -17,12 +17,11 @@ class CommandGrid extends StatelessWidget {
   const CommandGrid({
     super.key,
     required this.layout,
-    required this.onPickList,
-    required this.onSettings,
+    required this.onButtonTap,
     required this.revealed,
     required this.holdProgress,
     required this.closeProgress,
-    required this.openProgress,
+    required this.pressProgress,
     required this.button,
     this.nextDots,
     this.completions,
@@ -32,8 +31,9 @@ class CommandGrid extends StatelessWidget {
   });
 
   final PadLayout layout;
-  final VoidCallback onSettings;
-  final VoidCallback onPickList;
+
+  /// A system button was tapped (a quick press).
+  final ValueChanged<SystemButton> onButtonTap;
 
   /// Whether the button is being dragged. Everything but settings is hidden
   /// until then.
@@ -45,8 +45,8 @@ class CommandGrid extends StatelessWidget {
   /// How far the hold to lock in the chain has got, from 0 to 1.
   final Animation<double> closeProgress;
 
-  /// How far the hold to open lists or settings has got, from 0 to 1.
-  final Animation<double> openProgress;
+  /// How far the hold on a system button has got, from 0 to 1.
+  final Animation<double> pressProgress;
 
   /// The button's center while dragging, for the chain's trailing line.
   final ValueListenable<Offset> button;
@@ -302,20 +302,19 @@ class CommandGrid extends StatelessWidget {
                 ),
               ),
 
-            // the same ring on lists or settings while holding to open it
-            if (current == PadLayout.pickListCell ||
-                current == PadLayout.settingsCell)
+            // a thinner ring on a system button while holding on it
+            if (SystemButton.at(current) != null)
               _cell(
                 current!,
                 IgnorePointer(
                   child: AnimatedBuilder(
-                    animation: openProgress,
-                    builder: (context, _) => openProgress.value == 0
+                    animation: pressProgress,
+                    builder: (context, _) => pressProgress.value == 0
                         ? const SizedBox()
                         : SizedBox.square(
                             dimension: 64,
                             child: CircularProgressIndicator(
-                              value: openProgress.value,
+                              value: pressProgress.value,
                               strokeWidth: 2,
                               color: colors.tertiary,
                             ),
@@ -333,7 +332,7 @@ class CommandGrid extends StatelessWidget {
                 color: current == PadLayout.pickListCell
                     ? colors.primary
                     : null,
-                onPressed: onPickList,
+                onPressed: () => onButtonTap(SystemButton.lists),
               ),
             ),
 
@@ -364,7 +363,7 @@ class CommandGrid extends StatelessWidget {
                 color: current == PadLayout.settingsCell
                     ? colors.primary
                     : null,
-                onPressed: onSettings,
+                onPressed: () => onButtonTap(SystemButton.settings),
               ),
             ),
           ],

@@ -17,6 +17,8 @@ How Tick works and where it's heading. Each page marks what's **Built**,
   written in markdown.
 - [Design system](architecture/design-system.md): color roles, palettes,
   light and dark, and how themes are wired.
+- [Destinations](architecture/destinations.md) (planned, on hold): making
+  every sheet, tab and section openable by an action or command.
 
 ## Features
 

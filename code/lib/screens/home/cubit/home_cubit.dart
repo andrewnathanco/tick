@@ -4,6 +4,7 @@ import 'package:tick/data/lists_repository.dart';
 import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
+import 'package:tick/screens/settings/settings_tab.dart';
 import 'package:tick/screens/settings/list_settings/list_settings.dart'
     show ListChange;
 
@@ -53,10 +54,18 @@ class HomeCubit extends Cubit<HomeState> {
   /// What the command pad reported.
   Future<void> padResult(PadResult result) async {
     switch (result) {
-      case OpenSettings():
-        _effect(const OpenSettingsSheet());
-      case OpenPickList():
+      case ButtonPressed(button: SystemButton.lists):
+        // no hold action of its own yet: both open the picker
         _effect(const OpenListPicker());
+      case ButtonPressed(button: SystemButton.settings, :final press):
+        _effect(
+          OpenSettingsSheet(
+            tab: switch (press) {
+              ButtonPress.quick => SettingsTab.list,
+              ButtonPress.hold => SettingsTab.app,
+            },
+          ),
+        );
       case OpenSearch():
         _effect(const OpenSearchSheet());
       case EditCommand(:final chain):

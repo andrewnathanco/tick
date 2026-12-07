@@ -16,6 +16,12 @@ import 'package:material_ui/material_ui.dart';
 ///     6   7   8
 ///     9  10  11
 ///    12  13  14     lists, home (X), settings
+///
+/// The cells are of two kinds. **Command dots** (0 to 11) make chains:
+/// rest to select, hold for the layer, hold longer to edit, let go to
+/// trigger. **System buttons** ([SystemButton]) do something in the app:
+/// a quick press, or a hold. The X sits between them and cancels. How long
+/// each takes is the pad feel (`PadFeel`).
 class PadLayout {
   PadLayout(this.size)
     : cellSide = math.min(
@@ -35,6 +41,9 @@ class PadLayout {
   static const pickListCell = dotCount;
   static const homeCell = dotCount + 1;
   static const settingsCell = dotCount + 2;
+
+  /// Whether [cell] is a command dot (part of a chain).
+  static bool isDot(int cell) => cell >= 0 && cell < dotCount;
 
   /// The space available to the pad.
   final Size size;
@@ -84,4 +93,34 @@ class PadLayout {
     }
     return null;
   }
+}
+
+/// The buttons on the pad's bottom row, either side of the X. Unlike
+/// command dots they're never part of a chain: each has a quick action and
+/// a hold action (see `ButtonFeel`), and reaching one drops any chain.
+enum SystemButton {
+  lists(PadLayout.pickListCell),
+  settings(PadLayout.settingsCell);
+
+  const SystemButton(this.cell);
+
+  /// Where it sits on the pad.
+  final int cell;
+
+  /// The button on [cell], if there is one.
+  static SystemButton? at(int? cell) {
+    for (final button in values) {
+      if (button.cell == cell) return button;
+    }
+    return null;
+  }
+}
+
+/// How a system button was pressed.
+enum ButtonPress {
+  /// Let go on after a short rest, or tapped.
+  quick,
+
+  /// Held on for the medium hold.
+  hold,
 }

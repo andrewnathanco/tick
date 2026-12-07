@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/models/command.dart';
+import 'package:tick/models/pad_feel.dart';
 import 'package:tick/screens/home/cubit/chain_cubit.dart';
 import 'package:tick/screens/home/widgets/command_grid.dart';
 import 'package:tick/screens/home/widgets/gesture_fab.dart';
@@ -19,17 +20,14 @@ class CommandPad extends StatefulWidget {
     this.nextDots,
     this.completions,
     this.layers,
-    this.holdDuration = const Duration(milliseconds: 10),
-    this.layerDuration = const Duration(milliseconds: 200),
-    this.closeDuration = const Duration(milliseconds: 1000),
-    this.openDuration = const Duration(milliseconds: 30),
+    this.feel = const PadFeel(),
   });
 
   final VoidCallback onTap;
 
-  /// Called with what happened: the list picker or settings opened, a chain
-  /// let go of (to run, with any dots picked in layers after it), or a
-  /// chain held on its last dot (to edit).
+  /// Called with what happened: a system button pressed (quickly or held),
+  /// a chain let go of (to run, with any dots picked in layers after it),
+  /// or a chain held on its last dot (to edit).
   final ValueChanged<PadResult> onResult;
 
   /// The home screen's content, shown behind the pad and hidden while
@@ -45,28 +43,18 @@ class CommandPad extends StatefulWidget {
   final Map<int, Command> Function(List<int> chain)? completions;
 
   /// What each layer after the chain offers (see [PadLayers]). A chain
-  /// held on its last dot for [layerDuration] locks in the layer after it,
+  /// held on its last dot for the [feel]'s layer hold locks in the layer
+  /// after it,
   /// if this gives one. Without it, there are no layers.
   final PadLayers? layers;
 
-  /// How long the button must stay on a dot to register it, or on the
-  /// previous dot to undo the last one. In a layer, how long to stay on a
-  /// dot to pick it.
-  final Duration holdDuration;
-
-  /// How long the button must stay on the last registered dot to lock in
-  /// the layer after the chain, when [layers] gives one. Shorter than
-  /// [closeDuration]: holding on still edits.
-  final Duration layerDuration;
-
-  /// How long the button must stay on the last registered dot to edit the
-  /// chain's command instead of running it. (Letting go runs it straight
-  /// away.)
-  final Duration closeDuration;
-
-  /// How long the button must stay on the lists or settings cell to open
-  /// it. Works with or without a chain in progress; opening drops the chain.
-  final Duration openDuration;
+  /// How long each rest and hold takes, for command dots and for system
+  /// buttons:
+  ///
+  /// - dots: select (rest on a dot to add it, step back to the previous
+  ///   one, or pick it in a layer), layer and edit (hold on the last dot);
+  /// - buttons: quick (rest before letting go counts) and hold.
+  final PadFeel feel;
 
   @override
   State<CommandPad> createState() => _CommandPadState();
@@ -79,21 +67,23 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   /// last dot, when it's the previous one).
   late final _hold = AnimationController(
     vsync: this,
-    duration: widget.holdDuration,
+    duration: widget.feel.dot.select,
   )..addStatusListener(_onHoldStatus);
 
   /// Fills while the button stays on the last registered dot, then sends
   /// the chain to be edited.
   late final _close =
-      AnimationController(vsync: this, duration: widget.closeDuration)
+      AnimationController(vsync: this, duration: widget.feel.dot.edit)
         ..addListener(_onCloseTick)
         ..addStatusListener(_onCloseStatus);
 
-  /// Fills while the button stays on lists or settings, then opens it.
-  late final _open = AnimationController(
+  /// Fills while the button stays on a system button, then sends its hold
+  /// action. Letting go once it's past the quick rest sends its quick
+  /// action instead.
+  late final _press = AnimationController(
     vsync: this,
-    duration: widget.openDuration,
-  )..addStatusListener(_onOpenStatus);
+    duration: widget.feel.button.hold,
+  )..addStatusListener(_onPressStatus);
 
   /// The button's center while dragging, for drawing the chain's trailing
   /// line without rebuilding the pad every frame.
@@ -114,16 +104,16 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   void didUpdateWidget(CommandPad oldWidget) {
     super.didUpdateWidget(oldWidget);
     // timings can change in settings while the pad is showing
-    _hold.duration = widget.holdDuration;
-    _close.duration = widget.closeDuration;
-    _open.duration = widget.openDuration;
+    _hold.duration = widget.feel.dot.select;
+    _close.duration = widget.feel.dot.edit;
+    _press.duration = widget.feel.button.hold;
   }
 
   @override
   void dispose() {
     _hold.dispose();
     _close.dispose();
-    _open.dispose();
+    _press.dispose();
     _button.dispose();
     _chain.close();
     super.dispose();
@@ -153,17 +143,18 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     _restartTimers(cell);
   }
 
-  /// Starts the right timer for [cell]: the hold timer for a dot that can be
-  /// registered next or for the previous dot (undo), the open timer for
-  /// lists and settings, or the close timer for the last registered dot.
+  /// Starts the right timer for [cell]: the press timer for a system
+  /// button, the hold timer for a dot that can be registered next or for
+  /// the previous dot (undo), or the close timer for the last registered
+  /// dot.
   void _restartTimers(int? cell) {
     _hold.reset();
     _close.reset();
-    _open.reset();
+    _press.reset();
     if (cell == null) return;
 
-    if (cell == PadLayout.pickListCell || cell == PadLayout.settingsCell) {
-      _open.forward();
+    if (SystemButton.at(cell) != null) {
+      _press.forward();
       return;
     }
 
@@ -215,14 +206,14 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
   }
 
   /// Locks in the layer after the chain once the hold on its last dot
-  /// passes [CommandPad.layerDuration], if the chain's command picks
+  /// passes the layer hold, if the chain's command picks
   /// something. The hold carries on toward editing.
   void _onCloseTick() {
     final state = _chain.state;
     if (state.inLayer || state.chain.isEmpty) return;
     if (state.currentCell != state.chain.last) return;
-    final held = widget.closeDuration * _close.value;
-    if (held < widget.layerDuration) return;
+    final held = widget.feel.dot.edit * _close.value;
+    if (held < widget.feel.dot.layer) return;
     final choices = widget.layers?.call(state.path);
     if (choices == null) return;
 
@@ -247,14 +238,16 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     widget.onResult(EditCommand(chain));
   }
 
-  void _onOpenStatus(AnimationStatus status) {
+  /// The hold on a system button is done: send its hold action.
+  void _onPressStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
-    final cell = _chain.state.currentCell;
+    final button = SystemButton.at(_chain.state.currentCell);
+    if (button == null) return;
     HapticFeedback.heavyImpact();
 
     // like locking in: send the button home and drop the chain
     _hold.reset();
-    _open.reset();
+    _press.reset();
     _chain.reset();
     setState(() {
       _locked = true;
@@ -262,19 +255,21 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
       _choices = null;
     });
 
-    if (cell == PadLayout.settingsCell) {
-      widget.onResult(const OpenSettings());
-    } else if (cell == PadLayout.pickListCell) {
-      widget.onResult(const OpenPickList());
-    }
+    widget.onResult(ButtonPressed(button, ButtonPress.hold));
   }
 
   /// Letting go with a chain in progress sends it to be run, with the dot
   /// picked in each layer after it, unless holding already sent it to be
-  /// edited. With no chain (or back on the X), nothing happens.
+  /// edited. Letting go on a system button sends its quick action instead
+  /// (and drops any chain), once it's been rested on for the quick rest;
+  /// sooner, nothing happens. With no chain (or back on the X), nothing
+  /// happens.
   void _onDragEnd() {
-    final ChainState(:chain, :picks) = _chain.state;
-    final lockIn = !_locked && chain.isNotEmpty;
+    final ChainState(:chain, :picks, :currentCell) = _chain.state;
+    final button = _locked ? null : SystemButton.at(currentCell);
+    final rested = widget.feel.button.hold * _press.value;
+    final quick = button != null && rested >= widget.feel.button.quick;
+    final lockIn = !_locked && button == null && chain.isNotEmpty;
 
     setState(() {
       _revealed = false;
@@ -283,10 +278,13 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
     });
     _hold.reset();
     _close.reset();
-    _open.reset();
+    _press.reset();
     _chain.reset();
 
-    if (lockIn) {
+    if (quick) {
+      HapticFeedback.mediumImpact();
+      widget.onResult(ButtonPressed(button, ButtonPress.quick));
+    } else if (lockIn) {
       HapticFeedback.mediumImpact();
       widget.onResult(LockedIn(chain, picks: picks));
     }
@@ -294,7 +292,8 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
 
   /// Where on the hold ring the layer locks in, from 0 to 1.
   double get _layerMark =>
-      widget.layerDuration.inMicroseconds / widget.closeDuration.inMicroseconds;
+      widget.feel.dot.layer.inMicroseconds /
+      widget.feel.dot.edit.inMicroseconds;
 
   @override
   Widget build(BuildContext context) {
@@ -322,12 +321,12 @@ class _CommandPadState extends State<CommandPad> with TickerProviderStateMixin {
               Positioned.fill(
                 child: CommandGrid(
                   layout: layout,
-                  onSettings: () => widget.onResult(const OpenSettings()),
-                  onPickList: () => widget.onResult(const OpenPickList()),
+                  onButtonTap: (button) =>
+                      widget.onResult(ButtonPressed(button, ButtonPress.quick)),
                   revealed: _revealed,
                   holdProgress: _hold,
                   closeProgress: _close,
-                  openProgress: _open,
+                  pressProgress: _press,
                   button: _button,
                   nextDots: widget.nextDots,
                   completions: widget.completions,

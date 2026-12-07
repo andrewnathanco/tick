@@ -11,7 +11,10 @@ import 'package:tick/models/vault.dart';
 ///
 /// ```json
 /// {
-///   "pad": {"holdMs": 10, "layerMs": 400, "lockInMs": 1000, "openMs": 30},
+///   "pad": {
+///     "dot": {"selectMs": 10, "layerMs": 400, "editMs": 1000},
+///     "button": {"quickMs": 30, "holdMs": 500}
+///   },
 ///   "themeMode": "dark",
 ///   "lastVault": "Personal",
 ///   "linkedVaults": [
@@ -34,27 +37,39 @@ class DeviceSettingsRepository {
     final pad = (await _readJson())['pad'];
     if (pad is! Map) return const PadFeel();
 
-    Duration? ms(String key) => switch (pad[key]) {
-      final int value => Duration(milliseconds: value),
+    /// The milliseconds under [key] in [section] of the pad's settings.
+    Duration? ms(String section, String key) => switch (pad[section]) {
+      final Map values => switch (values[key]) {
+        final int value => Duration(milliseconds: value),
+        _ => null,
+      },
       _ => null,
     };
-    return const PadFeel()
-        .copyWith(
-          hold: ms('holdMs'),
-          layer: ms('layerMs'),
-          lockIn: ms('lockInMs'),
-          open: ms('openMs'),
-        )
-        .clamped();
+    return PadFeel(
+      dot: const DotFeel().copyWith(
+        select: ms('dot', 'selectMs'),
+        layer: ms('dot', 'layerMs'),
+        edit: ms('dot', 'editMs'),
+      ),
+      button: const ButtonFeel().copyWith(
+        quick: ms('button', 'quickMs'),
+        hold: ms('button', 'holdMs'),
+      ),
+    ).clamped();
   }
 
   /// Saves [feel], keeping any other settings already in the file.
   Future<void> writePadFeel(PadFeel feel) => _update(
     (json) => json['pad'] = {
-      'holdMs': feel.hold.inMilliseconds,
-      'layerMs': feel.layer.inMilliseconds,
-      'lockInMs': feel.lockIn.inMilliseconds,
-      'openMs': feel.open.inMilliseconds,
+      'dot': {
+        'selectMs': feel.dot.select.inMilliseconds,
+        'layerMs': feel.dot.layer.inMilliseconds,
+        'editMs': feel.dot.edit.inMilliseconds,
+      },
+      'button': {
+        'quickMs': feel.button.quick.inMilliseconds,
+        'holdMs': feel.button.hold.inMilliseconds,
+      },
     },
   );
 

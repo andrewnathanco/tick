@@ -35,6 +35,7 @@ void main() {
     List<CommandAction> actions = const [],
     bool hideDone = false,
     Vault open = const Vault(id: 'Personal', name: 'Personal'),
+    SettingsTab tab = SettingsTab.list,
   }) async {
     vault = InMemoryVaultRepository({
       'Tick/Lists/Inbox.md': '',
@@ -85,6 +86,7 @@ void main() {
                     context,
                     list: list,
                     onRenamed: (list) => renamed = list,
+                    tab: tab,
                   ),
                   child: const Text('open'),
                 ),
@@ -187,6 +189,13 @@ void main() {
       expect(find.widgetWithText(TextField, 'Groceries'), findsOneWidget);
       expect(find.text('Delete list'), findsOneWidget);
       expect(find.text('Switch vault'), findsNothing);
+    });
+
+    testWidgets('opens on the app tab when asked', (tester) async {
+      await openSettings(tester, groceries, tab: SettingsTab.app);
+
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller?.index, 1);
+      expect(find.text('Switch vault'), findsOneWidget);
     });
 
     testWidgets('makes the list the default, and back to the Inbox', (

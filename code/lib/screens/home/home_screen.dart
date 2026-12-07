@@ -104,13 +104,14 @@ class _HomeViewState extends State<_HomeView> {
       case OpenListPicker():
         final picked = await showListPicker(context, current: showing);
         if (picked != null) _home.show(picked);
-      case OpenSettingsSheet():
+      case OpenSettingsSheet(:final tab):
         // settings can rename or delete the list showing: follow it (a
         // rename moves to it behind the open sheet)
         final change = await showSettingsSheet(
           context,
           list: showing,
           onRenamed: _home.show,
+          tab: tab,
         );
         if (change != null) {
           _home.listDeleted(change);
@@ -213,10 +214,7 @@ class _HomeViewState extends State<_HomeView> {
               onResult: _home.padResult,
               nextDots: commands.nextDots,
               layers: commands.layerAfter,
-              holdDuration: feel.hold,
-              layerDuration: feel.layer,
-              closeDuration: feel.lockIn,
-              openDuration: feel.open,
+              feel: feel,
               completions: commands.completions,
               child: TaskListView(
                 key: ValueKey(showing.path), // start each list at the top

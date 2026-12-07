@@ -8,6 +8,7 @@ import 'package:tick/models/command.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/cubit/home_cubit.dart';
 import 'package:tick/screens/home/widgets/pad_result.dart';
+import 'package:tick/screens/settings/settings_tab.dart';
 
 void main() {
   const groceries = ListRef(path: 'Tick/Lists/Groceries.md', name: 'Groceries');
@@ -63,10 +64,28 @@ void main() {
   group('the pad', () {
     test('opens the sheets on the bottom row', () async {
       final cubit = await home();
-      await cubit.padResult(const OpenPickList());
+      await cubit.padResult(
+        const ButtonPressed(SystemButton.lists, ButtonPress.quick),
+      );
       expect(cubit.state.effect, isA<OpenListPicker>());
-      await cubit.padResult(const OpenSettings());
-      expect(cubit.state.effect, isA<OpenSettingsSheet>());
+      await cubit.padResult(
+        const ButtonPressed(SystemButton.lists, ButtonPress.hold),
+      );
+      expect(cubit.state.effect, isA<OpenListPicker>());
+      await cubit.padResult(
+        const ButtonPressed(SystemButton.settings, ButtonPress.quick),
+      );
+      expect(
+        cubit.state.effect,
+        isA<OpenSettingsSheet>().having((e) => e.tab, 'tab', SettingsTab.list),
+      );
+      await cubit.padResult(
+        const ButtonPressed(SystemButton.settings, ButtonPress.hold),
+      );
+      expect(
+        cubit.state.effect,
+        isA<OpenSettingsSheet>().having((e) => e.tab, 'tab', SettingsTab.app),
+      );
     });
 
     test('offers to make a command for a chain with none', () async {

@@ -13,6 +13,7 @@ import 'package:tick/models/vault.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/home/home_screen.dart';
 import 'package:tick/screens/home/widgets/command_pad.dart';
+import 'package:tick/screens/settings/settings_tab.dart';
 import 'package:tick/models/pad_feel.dart';
 import 'package:tick/screens/home/widgets/pad_layout.dart';
 
@@ -256,7 +257,9 @@ void main() {
   ) async {
     await showHome(tester, const OpenListAction('Tick/Lists/Groceries.md'));
     // dots now take 300 ms to select; the drag rests on one for 100
-    await device.setPadFeel(const PadFeel(hold: Duration(milliseconds: 300)));
+    await device.setPadFeel(
+      const PadFeel(dot: DotFeel(select: Duration(milliseconds: 300))),
+    );
     await tester.pump();
 
     await runCommand(tester, rest: const Duration(milliseconds: 100));
@@ -425,7 +428,7 @@ void main() {
       expect(find.text('eggs'), findsOneWidget); // now on Groceries
     });
 
-    testWidgets('dragging onto it and holding opens the list picker', (
+    testWidgets('dragging onto it and letting go opens the list picker', (
       tester,
     ) async {
       await showHome(tester, null);
@@ -445,6 +448,50 @@ void main() {
 
       expect(find.text('Groceries'), findsOneWidget); // in the picker
       expect(find.byType(TextField), findsOneWidget); // its search field
+    });
+  });
+
+  group('settings button', () {
+    /// Drags the button onto settings, rests there for [rest], and lets go.
+    Future<void> dragToSettings(WidgetTester tester, Duration rest) async {
+      final pad = find.byType(CommandPad);
+      final layout = PadLayout(tester.getSize(pad));
+      Offset at(Offset point) => tester.getTopLeft(pad) + point;
+
+      final gesture = await tester.startGesture(at(layout.home));
+      final target = layout.centerOf(PadLayout.settingsCell);
+      for (var step = 1; step <= 10; step++) {
+        await gesture.moveTo(at(Offset.lerp(layout.home, target, step / 10)!));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(rest);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    /// The tab settings opened on.
+    int tab(WidgetTester tester) =>
+        tester.widget<TabBar>(find.byType(TabBar)).controller!.index;
+
+    testWidgets('tapping it opens the list\'s settings', (tester) async {
+      await showHome(tester, null);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(tab(tester), SettingsTab.list.index);
+    });
+
+    testWidgets('letting go on it opens the list\'s settings', (tester) async {
+      await showHome(tester, null);
+      await dragToSettings(tester, const Duration(milliseconds: 200));
+      expect(tab(tester), SettingsTab.list.index);
+    });
+
+    testWidgets('holding on it opens the app\'s settings', (tester) async {
+      await showHome(tester, null);
+      final hold = device.state.button.hold;
+      await dragToSettings(tester, hold + const Duration(milliseconds: 50));
+      expect(tab(tester), SettingsTab.app.index);
+      expect(find.text('Switch vault'), findsOneWidget);
     });
   });
 

@@ -28,8 +28,11 @@ class ShowMessage extends HomeEffect {
   final String text;
 }
 
+/// Open settings on [tab].
 class OpenSettingsSheet extends HomeEffect {
-  const OpenSettingsSheet();
+  const OpenSettingsSheet({this.tab = SettingsTab.list});
+
+  final SettingsTab tab;
 }
 
 class OpenListPicker extends HomeEffect {

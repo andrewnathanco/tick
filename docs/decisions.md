@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2026-12-07: Command dots and system buttons
+
+- The pad has two kinds of cell. **Command dots** select (short), lock in
+  a layer (medium), edit (long), and trigger on letting go. **System
+  buttons** (lists, settings) have a quick action (let go after a short
+  rest, or tap) and a hold action (medium).
+- Pad feel is one `PadFeel` passed whole to the pad, split into
+  `DotFeel` and `ButtonFeel`, with a section each in the settings.
+- The pad reports `ButtonPressed(button, press)`; the home screen decides
+  what each press does. Settings: quick opens the list's tab, hold the
+  App tab.
+- The saved pad feel changed shape (`"dot"` and `"button"` sections). Old
+  values aren't carried over: it's device-only and Tick is in beta.
+
+**Why:** The buttons are for getting around the app, not for building
+chains, so they shouldn't borrow the dots' timings. Reporting presses
+rather than actions keeps the pad generic, as with chains, and leaves
+room for more buttons and hold actions.
+
 ## 2026-12-07: Layered commands: a generic pad, typed targets
 
 - The pad's engine knows only layers of dots. A command can pick a
