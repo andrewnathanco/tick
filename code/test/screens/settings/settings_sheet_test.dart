@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
+import 'package:tick/app/theme_mode_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/components/sized_tab_view.dart';
 import 'package:tick/data/commands_repository.dart';
@@ -13,7 +14,10 @@ import 'package:tick/models/vault.dart';
 import 'package:tick/screens/home/cubit/commands_cubit.dart';
 import 'package:tick/screens/settings/settings_sheet.dart';
 
+import '../../helpers/fake_device_settings.dart';
+
 void main() {
+  late ThemeModeCubit themeMode;
   const groceries = ListRef(path: 'Tick/Lists/Groceries.md', name: 'Groceries');
   const shopping = ListRef(path: 'Tick/Lists/Shopping.md', name: 'Shopping');
 
@@ -41,6 +45,8 @@ void main() {
     });
     settings = VaultSettingsCubit(VaultSettingsRepository(vault));
     addTearDown(settings.close);
+    themeMode = fakeThemeMode();
+    addTearDown(themeMode.close);
     await settings.load();
     await settings.setDefaultList(defaultList);
     commands = CommandsCubit(CommandsRepository(vault));
@@ -69,6 +75,7 @@ void main() {
             BlocProvider.value(value: settings),
             BlocProvider.value(value: commands),
             BlocProvider(create: (_) => AppCubit(vault: open)),
+            BlocProvider.value(value: themeMode),
           ],
           child: MaterialApp(
             home: Builder(
@@ -451,6 +458,21 @@ void main() {
   });
 
   group('app tab', () {
+    testWidgets('switches between light, dark and the system', (tester) async {
+      await openSettings(tester, groceries);
+      await tester.tap(find.text('App'));
+      await tester.pumpAndSettle();
+      expect(themeMode.state, ThemeMode.system);
+
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(themeMode.state, ThemeMode.dark);
+
+      await tester.tap(find.text('Light'));
+      await tester.pumpAndSettle();
+      expect(themeMode.state, ThemeMode.light);
+    });
+
     testWidgets('a linked vault is removed, never deleted', (tester) async {
       await openSettings(
         tester,

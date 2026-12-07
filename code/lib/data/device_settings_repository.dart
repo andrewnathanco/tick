@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:tick/models/pad_feel.dart';
 import 'package:tick/models/vault.dart';
 
@@ -11,6 +12,7 @@ import 'package:tick/models/vault.dart';
 /// ```json
 /// {
 ///   "pad": {"holdMs": 10, "lockInMs": 1000, "openMs": 30},
+///   "themeMode": "dark",
 ///   "lastVault": "Personal",
 ///   "linkedVaults": [
 ///     {"id": "linked:3f9c…", "name": "Notes", "bookmark": "…"}
@@ -53,6 +55,19 @@ class DeviceSettingsRepository {
       'openMs': feel.open.inMilliseconds,
     },
   );
+
+  /// Light, dark, or following the system (the default, also for anything
+  /// not understood).
+  Future<ThemeMode> readThemeMode() async =>
+      switch ((await _readJson())['themeMode']) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+
+  /// Saves [mode], keeping any other settings already in the file.
+  Future<void> writeThemeMode(ThemeMode mode) =>
+      _update((json) => json['themeMode'] = mode.name);
 
   /// The id of the vault open last time, if it was saved.
   Future<String?> readLastVault() async =>

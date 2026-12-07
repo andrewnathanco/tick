@@ -8,7 +8,7 @@ Built up to `Tick/Lists/` (version 2); `Tick/Views/` comes with views.
 <vault>/
 ├── .tick/                 Tick's vault-wide settings, one file per section
 │   ├── settings.json      {"version": 1} — which layout this vault is on
-│   ├── app.json           vault-wide app settings, e.g. theme (later)
+│   ├── app.json           vault-wide app settings: the colors ("theme")
 │   ├── lists.json         list settings that aren't in a list's file:
 │   │                      the default list (more later)
 │   └── commands.json      saved commands

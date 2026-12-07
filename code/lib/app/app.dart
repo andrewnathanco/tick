@@ -1,8 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
+import 'package:tick/app/palette_cubit.dart';
+import 'package:tick/app/theme_mode_cubit.dart';
 import 'package:tick/app/vault_layout_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
+import 'package:tick/data/app_settings_repository.dart';
 import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_layout.dart';
@@ -22,8 +25,11 @@ class TickApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Tick',
+      // Tick's own colors until a vault is open; then the vault's, over
+      // these (see _VaultScope)
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      themeMode: context.watch<ThemeModeCubit>().state,
       // above the navigator, so every screen and sheet can reach the open
       // vault's repositories
       builder: (context, child) => _VaultScope(child: child!),
@@ -50,8 +56,9 @@ class TickApp extends StatelessWidget {
 }
 
 /// Provides the open vault's [ListsRepository], [VaultLayoutCubit],
-/// [VaultSettingsCubit] and [CommandsCubit], recreated when another vault
-/// opens. Settings and commands load once the layout is ready.
+/// [VaultSettingsCubit], [CommandsCubit] and [PaletteCubit], recreated when
+/// another vault opens. Settings, commands and colors load once the layout
+/// is ready, and the vault's colors then apply to every screen.
 ///
 /// After the vault is closed they stay until the next one opens: sheets that
 /// use them (like settings, where "Switch vault" is) are still animating
@@ -89,14 +96,16 @@ class _VaultScopeState extends State<_VaultScope> {
           create: (_) => VaultSettingsCubit(VaultSettingsRepository(files)),
         ),
         BlocProvider(create: (_) => CommandsCubit(CommandsRepository(files))),
+        BlocProvider(create: (_) => PaletteCubit(AppSettingsRepository(files))),
       ],
       child: BlocListener<VaultLayoutCubit, VaultOpeningState>(
         listenWhen: (before, now) => !before.isReady && now.isReady,
         listener: (context, _) {
           context.read<VaultSettingsCubit>().load();
           context.read<CommandsCubit>().load();
+          context.read<PaletteCubit>().load();
         },
-        child: _ReloadOnResume(child: widget.child),
+        child: _ReloadOnResume(child: _VaultTheme(child: widget.child)),
       ),
     );
   }
@@ -126,6 +135,7 @@ class _ReloadOnResumeState extends State<_ReloadOnResume> {
         if (!context.read<VaultLayoutCubit>().state.isReady) return;
         context.read<VaultSettingsCubit>().load();
         context.read<CommandsCubit>().load();
+        context.read<PaletteCubit>().load();
       },
     );
   }
@@ -138,4 +148,22 @@ class _ReloadOnResumeState extends State<_ReloadOnResume> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The open vault's colors, over every screen and sheet. Light or dark
+/// comes from [TickApp]'s theme, which follows [ThemeModeCubit].
+class _VaultTheme extends StatelessWidget {
+  const _VaultTheme({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.watch<PaletteCubit>().state;
+    final brightness = Theme.of(context).brightness;
+    return AnimatedTheme(
+      data: AppTheme.build(palette, brightness),
+      child: child,
+    );
+  }
 }

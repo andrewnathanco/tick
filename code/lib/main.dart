@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:tick/app/app.dart';
 import 'package:tick/app/app_cubit.dart';
 import 'package:tick/app/device_settings_cubit.dart';
+import 'package:tick/app/theme_mode_cubit.dart';
 import 'package:tick/data/device_settings_repository.dart';
 import 'package:tick/data/folder_access.dart';
 import 'package:tick/data/vaults_repository.dart';
@@ -24,7 +25,8 @@ Future<void> main() async {
     File('${support.path}/settings.json'),
   );
   final device = DeviceSettingsCubit(deviceSettings);
-  await device.load();
+  final themeMode = ThemeModeCubit(deviceSettings);
+  await Future.wait([device.load(), themeMode.load()]);
 
   final documents = await getApplicationDocumentsDirectory();
   final vaults = VaultsRepository(
@@ -48,6 +50,7 @@ Future<void> main() async {
       child: MultiBlocProvider(
         providers: [
           BlocProvider.value(value: device),
+          BlocProvider.value(value: themeMode),
           BlocProvider(
             create: (_) => AppCubit(vault: initial, device: deviceSettings),
           ),

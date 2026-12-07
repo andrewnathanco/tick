@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:tick/data/device_settings_repository.dart';
 import 'package:tick/models/pad_feel.dart';
 import 'package:tick/models/vault.dart';
@@ -51,6 +52,26 @@ void main() {
   test('ignores a broken file', () async {
     await file.writeAsString('{nope');
     expect(await settings.readPadFeel(), const PadFeel());
+  });
+
+  group('theme mode', () {
+    test('follows the system without a file, or for anything else', () async {
+      expect(await settings.readThemeMode(), ThemeMode.system);
+      file.writeAsStringSync('{"themeMode": "purple"}');
+      expect(await settings.readThemeMode(), ThemeMode.system);
+    });
+
+    test('saves and reads back, keeping the pad feel', () async {
+      await settings.writePadFeel(
+        const PadFeel(hold: Duration(milliseconds: 50)),
+      );
+      await settings.writeThemeMode(ThemeMode.dark);
+      expect(await settings.readThemeMode(), ThemeMode.dark);
+      expect(
+        (await settings.readPadFeel()).hold,
+        const Duration(milliseconds: 50),
+      );
+    });
   });
 
   group('last vault', () {

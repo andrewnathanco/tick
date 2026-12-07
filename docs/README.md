@@ -15,6 +15,8 @@ How Tick works and where it's heading. Each page marks what's **Built**,
   keeps in a vault, its versioning, and migrations.
 - [List files](architecture/list-files.md): how lists, views and items are
   written in markdown.
+- [Design system](architecture/design-system.md): color roles, palettes,
+  light and dark, and how themes are wired.
 
 ## Features
 

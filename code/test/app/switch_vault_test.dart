@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app.dart';
 import 'package:tick/app/app_cubit.dart';
+import 'package:tick/app/palette_cubit.dart';
+import 'package:tick/theme/tick_palette.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/commands_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
@@ -35,6 +37,7 @@ void main() {
         child: MultiBlocProvider(
           providers: [
             BlocProvider(create: (_) => fakeDeviceSettings()),
+            BlocProvider(create: (_) => fakeThemeMode()),
             BlocProvider(create: (_) => AppCubit(vault: vault)),
           ],
           child: const TickApp(),
@@ -56,6 +59,22 @@ void main() {
     await tester.tap(find.text('App')); // vault settings are app-wide
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the vault\'s colors apply to every screen', (tester) async {
+    await openHome(tester);
+    final home = tester.element(find.byType(HomeScreen));
+    await tester.runAsync(
+      () => home.read<PaletteCubit>().setPalette(
+        const TickPalette(light: {ColorRole.primary: Color(0xFF123456)}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      Theme.of(tester.element(find.byType(HomeScreen))).colorScheme.primary,
+      const Color(0xFF123456),
+    );
+  });
 
   testWidgets('switching vault from settings goes back to the picker', (
     tester,

@@ -36,7 +36,8 @@ Future<T?> showAppSheet<T>(
         top: Radius.circular(AppSheet.radius),
       ),
     ),
-    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+    // no colors here: they're fixed when the sheet opens. The theme's
+    // (AppTheme's bottomSheetTheme) follow light and dark while it's open
     builder: (_) => AppSheet(
       title: title,
       leading: leading,

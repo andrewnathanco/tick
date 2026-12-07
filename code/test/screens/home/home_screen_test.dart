@@ -57,6 +57,7 @@ void main() {
             BlocProvider.value(value: settings),
             BlocProvider.value(value: commands),
             BlocProvider.value(value: device),
+            BlocProvider(create: (_) => fakeThemeMode()),
             // settings, opened from the pad, show the open vault
             BlocProvider(
               create: (_) => AppCubit(

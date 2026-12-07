@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-12-07: Colors by role, palettes per vault, light and dark per device
+
+- Every color comes from a Material color role. `ColorRole` lists the
+  ones Tick uses, and a `TickPalette` (an accent, plus roles set by hand
+  for light and dark) sets them.
+- The palette is saved in the vault's `.tick/app.json`. Light, dark or
+  system is saved per device.
+- Sheets take their colors from the theme, not when they open, so they
+  follow a change while open.
+
+**Why:** One place for every color makes custom themes a matter of
+saving palettes. Colors are part of a vault's look, so they go with the
+vault. Light or dark depends on the device and the time of day, so each
+device keeps its own.
+
 ## 2026-12-07: Lists have icons
 
 - `tick-icon` in the list's frontmatter: an emoji or one of the built-in

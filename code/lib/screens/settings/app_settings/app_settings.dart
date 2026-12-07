@@ -1,12 +1,14 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tick/app/app_cubit.dart';
+import 'package:tick/app/theme_mode_cubit.dart';
 import 'package:tick/app/vault_settings_cubit.dart';
 import 'package:tick/data/lists_repository.dart';
 import 'package:tick/data/vault_settings_repository.dart';
 import 'package:tick/data/vaults_repository.dart';
 import 'package:tick/screens/commands/commands_sheet.dart';
 import 'package:tick/screens/list_picker/list_picker_sheet.dart';
+import 'package:tick/screens/settings/app_settings/colors_sheet.dart';
 import 'package:tick/screens/settings/app_settings/delete_vault_sheet.dart';
 import 'package:tick/screens/settings/app_settings/pad_feel_sheet.dart';
 import 'package:tick/screens/settings/widgets/settings_section.dart';
@@ -21,6 +23,46 @@ class AppSettings extends StatelessWidget {
 
     return Column(
       children: [
+        SettingsSection(
+          title: 'Appearance',
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    label: Text('System'),
+                    icon: Icon(Icons.brightness_auto_outlined),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    label: Text('Light'),
+                    icon: Icon(Icons.light_mode_outlined),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    label: Text('Dark'),
+                    icon: Icon(Icons.dark_mode_outlined),
+                  ),
+                ],
+                selected: {context.watch<ThemeModeCubit>().state},
+                showSelectedIcon: false,
+                onSelectionChanged: (modes) =>
+                    _setThemeMode(context, modes.single),
+              ),
+            ),
+            SettingsTile(
+              icon: Icons.palette_outlined,
+              label: 'Colors',
+              onTap: () => showColorsSheet(context),
+            ),
+          ],
+        ),
+        const SettingsHint(
+          'Light or dark is set on this device. Colors are saved in this '
+          'vault.',
+        ),
         SettingsSection(
           title: 'Vault',
           children: [
@@ -106,6 +148,17 @@ class AppSettings extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  Future<void> _setThemeMode(BuildContext context, ThemeMode mode) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await context.read<ThemeModeCubit>().setMode(mode)) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Couldn\'t save. It applies until Tick restarts.'),
+        ),
+      );
+    }
   }
 
   Future<void> _pickDefaultList(BuildContext context, ListRef current) async {
